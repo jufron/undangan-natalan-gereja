@@ -31,7 +31,7 @@ export function validateIndonesianPhone(rawPhone) {
 /**
  * Memvalidasi seluruh field form RSVP dan mengembalikan objek error per field.
  */
-export function validateRsvpForm(values, maxGuests = 10) {
+export function validateRsvpForm(values, maxGuests = 3) {
   const errors = {};
   const v = CONTENT.rsvp.validation;
 

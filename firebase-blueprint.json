@@ -45,11 +45,11 @@
         },
         "jumlahPeserta": {
           "type": "integer",
-          "description": "Total jumlah peserta yang didaftarkan (1 hingga 10 orang)."
+          "description": "Total jumlah peserta yang didaftarkan (1 hingga 3 orang: pendaftar utama + maksimal 2 teman)."
         },
         "namaPendamping": {
           "type": "array",
-          "description": "Daftar nama orang yang diajak atau didaftarkan bersama pendaftar utama."
+          "description": "Daftar nama teman yang dibawa (maksimal 2 orang: Teman 1 dan Teman 2)."
         },
         "createdAt": {
           "type": "string",

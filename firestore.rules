@@ -76,14 +76,19 @@ service cloud.firestore {
         && data.sumberUndangan in ['Teman', 'Keluarga', 'Gereja', 'Media Sosial']
         && data.jumlahPeserta is int
         && data.jumlahPeserta >= 1
-        && data.jumlahPeserta <= 10
+        && data.jumlahPeserta <= 3
         && data.namaPendamping is list
         && data.namaPendamping.size() == data.jumlahPeserta - 1
-        && data.namaPendamping.size() <= 9
-        && (data.namaPendamping.size() == 0 || (
+        && data.namaPendamping.size() <= 2
+        && (data.namaPendamping.size() < 1 || (
           data.namaPendamping[0] is string
           && data.namaPendamping[0].size() >= 1
           && data.namaPendamping[0].size() <= 120
+        ))
+        && (data.namaPendamping.size() < 2 || (
+          data.namaPendamping[1] is string
+          && data.namaPendamping[1].size() >= 1
+          && data.namaPendamping[1].size() <= 120
         ))
         && data.createdAt == request.time;
     }

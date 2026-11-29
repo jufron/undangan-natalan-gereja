@@ -73,14 +73,16 @@ export const CONTENT = {
       addressPlaceholder: "Alamat tempat tinggal saat ini",
       sourceLabel: "Mengetahui undangan dari mana",
       sourceOptions: ["Teman", "Keluarga", "Gereja", "Media Sosial"],
-      guestCountLabel: "Jumlah orang yang ikut (termasuk diri sendiri & orang lain)",
+      guestCountLabel: "Jumlah peserta yang hadir (maks. 3 orang termasuk Anda)",
       guestCountHint:
-        "Jika mendaftarkan anggota keluarga atau orang lain yang ikut hadir, ubah jumlah peserta lalu tulis nama mereka di bawah ini (cukup isi sekali saja).",
+        "Total maksimal 3 peserta per undangan (Anda + maksimal 2 teman: Teman 1 dan Teman 2). Jika lebih dari 3 orang, silakan gunakan undangan baru.",
+      guestCountLimitReached:
+        "Batas maksimal 3 peserta per undangan tercapai (Anda + 2 teman). Jika lebih dari 3 orang, silakan gunakan undangan baru.",
       guestCountDecreaseLabel: "Kurangi jumlah peserta",
       guestCountIncreaseLabel: "Tambah jumlah peserta",
-      companionTitle: "Nama orang lain / pendamping yang turut hadir",
-      companionPrefix: "Nama peserta tambahan",
-      companionPlaceholder: "Masukkan nama lengkap peserta ke-",
+      companionTitle: "Nama teman yang ikut hadir (maksimal Teman 1 dan Teman 2)",
+      companionPrefix: "Nama teman",
+      companionPlaceholder: "Masukkan nama lengkap teman ke-",
     },
     submitLabel: "Kirim & Buka Undangan",
     submittingLabel: "Mengirim...",
@@ -99,8 +101,9 @@ export const CONTENT = {
         "Nomor HP ini sudah terdaftar. Pengisian ganda tidak diperbolehkan.",
       addressRequired: "Alamat wajib diisi.",
       sourceRequired: "Pilih dari mana Anda mengetahui undangan ini.",
-      guestCountRange: "Jumlah peserta harus antara 1 hingga {max} orang.",
-      companionRequired: "Nama peserta tambahan ke-{index} wajib diisi.",
+      guestCountRange:
+        "Total peserta harus antara 1 hingga {max} orang (termasuk Anda). Jika lebih dari 3 orang, gunakan undangan baru.",
+      companionRequired: "Nama teman ke-{index} wajib diisi.",
     },
   },
   rsvpSummary: {

@@ -14,7 +14,8 @@ export const EVENT = {
   mapsUrl: "", // kosong = tombol peta disembunyikan
   timezoneLabel: "WITA",
   timezoneIANA: "Asia/Makassar",
-  maxGuests: 10,
+  maxGuests: 3, // total 3 peserta termasuk pendaftar utama (Anda + maks. 2 teman)
+  maxCompanions: 2,
 };
 
 // Flag musik latar (set true jika file public/audio/bgm.mp3 sudah tersedia)

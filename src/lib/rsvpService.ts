@@ -13,7 +13,7 @@ import {
 import { db, handleFirestoreError, OperationType } from "./firebase.ts";
 
 const ALLOWED_SOURCES = new Set(["Teman", "Keluarga", "Gereja", "Media Sosial"]);
-const MAX_GUESTS = 10;
+const MAX_GUESTS = 3;
 
 export class DuplicatePhoneError extends Error {
   constructor(
@@ -76,10 +76,13 @@ function sanitizeAndValidatePayload(payload: SubmitRsvpPayload) {
   const nomorHp = String(payload.nomorHp || "").trim().slice(0, 16);
   const alamat = String(payload.alamat || "").trim().slice(0, 500);
   const sumberUndangan = String(payload.sumberUndangan || "").trim();
-  const jumlahPeserta = Math.max(
-    1,
-    Math.min(MAX_GUESTS, Math.trunc(Number(payload.jumlahPeserta) || 1))
-  );
+  const rawCount = Number(payload.jumlahPeserta);
+  if (!Number.isInteger(rawCount) || rawCount < 1 || rawCount > MAX_GUESTS) {
+    throw new Error(
+      `Total maksimal ${MAX_GUESTS} peserta per undangan (Anda + maks. 2 teman). Jika lebih dari 3 orang, silakan gunakan undangan baru.`
+    );
+  }
+  const jumlahPeserta = rawCount;
 
   if (namaLengkap.length < 3) {
     throw new Error("Nama lengkap minimal 3 karakter.");

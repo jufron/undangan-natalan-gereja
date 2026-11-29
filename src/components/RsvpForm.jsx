@@ -20,7 +20,7 @@ const INITIAL_FORM = {
  * ke Firebase Firestore dengan penolakan otomatis untuk nomor HP ganda.
  */
 export default function RsvpForm({ onSuccess }) {
-  const maxGuests = EVENT.maxGuests || 10;
+  const maxGuests = EVENT.maxGuests || 3;
   const [form, setForm] = useState(INITIAL_FORM);
   const [errors, setErrors] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -335,39 +335,54 @@ export default function RsvpForm({ onSuccess }) {
         <p className="text-xs sm:text-sm text-[#6B5B75] mb-2.5 leading-relaxed">
           {CONTENT.rsvp.fields.guestCountHint}
         </p>
-        <div className="inline-flex items-center rounded-lg border border-[#D5CEDB] bg-white">
-          <button
-            type="button"
-            onClick={() => handleGuestCountChange(form.jumlahPeserta - 1)}
-            disabled={form.jumlahPeserta <= 1}
-            aria-label={CONTENT.rsvp.fields.guestCountDecreaseLabel}
-            className="w-11 h-11 flex items-center justify-center text-[#1A0B22] hover:bg-[#FBF8FD] disabled:opacity-35 disabled:pointer-events-none transition-colors rounded-l-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8A00B8] cursor-pointer"
-          >
-            <Minus className="w-4 h-4" aria-hidden="true" />
-          </button>
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="inline-flex items-center rounded-lg border border-[#D5CEDB] bg-white">
+            <button
+              type="button"
+              onClick={() => handleGuestCountChange(form.jumlahPeserta - 1)}
+              disabled={form.jumlahPeserta <= 1}
+              aria-label={CONTENT.rsvp.fields.guestCountDecreaseLabel}
+              className="w-11 h-11 flex items-center justify-center text-[#1A0B22] hover:bg-[#FBF8FD] disabled:opacity-35 disabled:pointer-events-none transition-colors rounded-l-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8A00B8] cursor-pointer"
+            >
+              <Minus className="w-4 h-4" aria-hidden="true" />
+            </button>
 
-          <input
-            ref={guestCountRef}
-            id={`${idPrefix}-jumlah`}
-            type="number"
-            readOnly
-            min={1}
-            max={maxGuests}
-            value={form.jumlahPeserta}
-            aria-live="polite"
-            className="w-14 h-11 text-center border-x border-[#E9E6EC] bg-transparent font-semibold text-base text-[#0A0010] tabular-nums focus:outline-none"
-          />
+            <input
+              ref={guestCountRef}
+              id={`${idPrefix}-jumlah`}
+              type="number"
+              readOnly
+              min={1}
+              max={maxGuests}
+              value={form.jumlahPeserta}
+              aria-live="polite"
+              className="w-14 h-11 text-center border-x border-[#E9E6EC] bg-transparent font-semibold text-base text-[#0A0010] tabular-nums focus:outline-none"
+            />
 
-          <button
-            type="button"
-            onClick={() => handleGuestCountChange(form.jumlahPeserta + 1)}
-            disabled={form.jumlahPeserta >= maxGuests}
-            aria-label={CONTENT.rsvp.fields.guestCountIncreaseLabel}
-            className="w-11 h-11 flex items-center justify-center text-[#1A0B22] hover:bg-[#FBF8FD] disabled:opacity-35 disabled:pointer-events-none transition-colors rounded-r-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8A00B8] cursor-pointer"
-          >
-            <Plus className="w-4 h-4" aria-hidden="true" />
-          </button>
+            <button
+              type="button"
+              onClick={() => handleGuestCountChange(form.jumlahPeserta + 1)}
+              disabled={form.jumlahPeserta >= maxGuests}
+              aria-label={CONTENT.rsvp.fields.guestCountIncreaseLabel}
+              className="w-11 h-11 flex items-center justify-center text-[#1A0B22] hover:bg-[#FBF8FD] disabled:opacity-35 disabled:pointer-events-none transition-colors rounded-r-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8A00B8] cursor-pointer"
+            >
+              <Plus className="w-4 h-4" aria-hidden="true" />
+            </button>
+          </div>
+
+          <span className="text-xs sm:text-sm font-medium text-[#6B5B75] tabular-nums">
+            {companionCount === 0
+              ? "1 orang (Anda sendiri)"
+              : `Total ${form.jumlahPeserta} orang (Anda + ${companionCount} teman)`}
+          </span>
         </div>
+
+        {form.jumlahPeserta >= maxGuests && (
+          <p className="mt-2.5 text-xs sm:text-sm text-[#7A5B21] border-l-2 border-[#D6B87A] pl-3 py-0.5 leading-relaxed">
+            {CONTENT.rsvp.fields.guestCountLimitReached}
+          </p>
+        )}
+
         {errors.jumlahPeserta && (
           <p className="mt-1.5 text-sm text-red-700" role="alert">
             {errors.jumlahPeserta}
