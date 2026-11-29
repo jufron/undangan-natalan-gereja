@@ -151,11 +151,10 @@ export const CONTENT = {
       "Konfirmasi kehadiran beserta nomor kursi Anda telah tersimpan di database.",
     registrationNoticeTitle: "Wajib Dibawa Saat Registrasi",
     registrationNoticeBody:
-      "Simpan Undangan Digital & QR Code ini di handphone Anda, lalu wajib dibawakan dan ditunjukkan saat registrasi undangan berlangsung.",
+      "Simpan Undangan Digital ini di handphone Anda, dan wajib dibawakan serta ditunjukkan saat registrasi sebelum acara berlangsung.",
     ticketHeading: "Undangan Digital",
     ticketCodeLabel: "Kode Registrasi",
     downloadPassButton: "Unduh Undangan Digital (PNG)",
-    downloadQrOnlyButton: "Unduh QR Saja (PNG)",
     downloadingLabel: "Menyiapkan gambar PNG...",
     downloadSuccessMessage:
       "Undangan Digital berhasil diunduh. Cek folder Unduhan atau Galeri di handphone Anda.",

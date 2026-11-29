@@ -369,7 +369,7 @@ export default function SeatMapPicker({
               >
                 <div className="min-w-0">
                   <span className="font-semibold text-[#0A0010] tabular-nums">
-                    Kursi {idx + 1}:{" "}
+                    {idx + 1}.{" "}
                   </span>
                   <span className="font-medium text-[#8A00B8] tabular-nums">
                     {formatSeatLabel(seatId)}

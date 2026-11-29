@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { CheckCircle2, Download, Loader2, LogOut, QrCode, Smartphone } from "lucide-react";
+import { CheckCircle2, Download, Loader2, LogOut, Smartphone } from "lucide-react";
 import { CONTENT } from "../config/content";
 import {
   buildSafeTicketFilename,
@@ -10,6 +10,7 @@ import {
   renderTicketCardPngDataUrl,
   triggerPngDownload,
 } from "../utils/ticketGenerator";
+import LogoMark from "./LogoMark";
 import Reveal from "./Reveal";
 
 /**
@@ -72,19 +73,6 @@ export default function RsvpSummarySection({ session, onSignOut }) {
         pngUrl,
         buildSafeTicketFilename(guestName, "undangan-digital")
       );
-      setDownloadNotice(CONTENT.rsvpSummary.downloadSuccessMessage);
-    } finally {
-      setDownloadingType("");
-    }
-  }
-
-  async function handleDownloadQrOnly() {
-    if (downloadingType) return;
-    setDownloadingType("qr");
-    setDownloadNotice("");
-    try {
-      const pngUrl = qrDataUrl || (await generateTicketQrDataUrl(session, 720));
-      triggerPngDownload(pngUrl, buildSafeTicketFilename(guestName, "qr-code"));
       setDownloadNotice(CONTENT.rsvpSummary.downloadSuccessMessage);
     } finally {
       setDownloadingType("");
@@ -180,26 +168,25 @@ export default function RsvpSummarySection({ session, onSignOut }) {
           </div>
         </div>
 
-        {/* Kartu Undangan Digital & QR Code berlogo gereja di tengah */}
+        {/* Kartu Undangan Digital & QR Code berlogo gereja di pojok kanan atas & tengah QR */}
         <div className="rounded-xl border border-[#D5CEDB] bg-[#FBF8FD] overflow-hidden">
-          <div className="bg-[#0A0010] text-white px-5 sm:px-8 py-5 border-b-4 border-[#D6B87A] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
+          <div className="bg-[#0A0010] text-white px-5 sm:px-8 py-5 border-b-4 border-[#D6B87A] flex items-start justify-between gap-4">
+            <div className="min-w-0 space-y-1">
               <p className="text-xs font-semibold tracking-[0.14em] text-[#E7CF9B]">
                 {CONTENT.churchName}
               </p>
-              <h3 className="font-serif text-2xl sm:text-3xl font-semibold text-white mt-0.5">
+              <h3 className="font-serif text-2xl sm:text-3xl font-semibold text-white">
                 {CONTENT.rsvpSummary.ticketHeading}
               </h3>
+              <p className="text-xs sm:text-sm text-[#E9E6EC]/80 tabular-nums pt-0.5">
+                {CONTENT.rsvpSummary.ticketCodeLabel}:{" "}
+                <span className="font-semibold text-[#E7CF9B]">
+                  {registrationCode}
+                </span>
+              </p>
             </div>
 
-            <div className="text-left sm:text-right">
-              <p className="text-[11px] uppercase tracking-[0.12em] text-[#E9E6EC]/70">
-                {CONTENT.rsvpSummary.ticketCodeLabel}
-              </p>
-              <p className="text-base font-semibold text-[#E7CF9B] tabular-nums">
-                {registrationCode}
-              </p>
-            </div>
+            <LogoMark size="md" />
           </div>
 
           <div className="p-5 sm:p-8 grid grid-cols-1 md:grid-cols-12 gap-8 items-center">
@@ -275,12 +262,12 @@ export default function RsvpSummarySection({ session, onSignOut }) {
                 {CONTENT.rsvpSummary.registrationNoticeBody}
               </p>
 
-              <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3">
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
                 <button
                   type="button"
                   onClick={handleDownloadTicketCard}
                   disabled={Boolean(downloadingType)}
-                  className="min-h-[48px] px-5 py-3 rounded-lg bg-[#8A00B8] hover:bg-[#6E0094] text-white font-semibold text-sm inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap shrink-0 disabled:opacity-65 cursor-pointer"
+                  className="min-h-[48px] px-6 py-3 rounded-lg bg-[#8A00B8] hover:bg-[#6E0094] text-white font-semibold text-sm inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap shrink-0 disabled:opacity-65 cursor-pointer"
                 >
                   {downloadingType === "card" ? (
                     <Loader2 className="w-4 h-4 animate-spin shrink-0" aria-hidden="true" />
@@ -292,20 +279,6 @@ export default function RsvpSummarySection({ session, onSignOut }) {
                       ? CONTENT.rsvpSummary.downloadingLabel
                       : CONTENT.rsvpSummary.downloadPassButton}
                   </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleDownloadQrOnly}
-                  disabled={Boolean(downloadingType)}
-                  className="min-h-[48px] px-5 py-3 rounded-lg border border-[#D5CEDB] bg-white hover:border-[#8A00B8] text-[#1A0B22] font-semibold text-sm inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap shrink-0 disabled:opacity-65 cursor-pointer"
-                >
-                  {downloadingType === "qr" ? (
-                    <Loader2 className="w-4 h-4 animate-spin shrink-0" aria-hidden="true" />
-                  ) : (
-                    <QrCode className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  )}
-                  <span>{CONTENT.rsvpSummary.downloadQrOnlyButton}</span>
                 </button>
               </div>
 

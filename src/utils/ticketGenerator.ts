@@ -27,7 +27,10 @@ export function getTicketSeatLabels(session: TicketSessionData): string[] {
   }
   if (Array.isArray(session.kursiLabels) && session.kursiLabels.length > 0) {
     return session.kursiLabels.map((label) =>
-      String(label).replace(/\s*\((VIP|Reguler)\)$/i, "").trim()
+      String(label)
+        .replace(/\s*\((VIP|Reguler)\)$/i, "")
+        .replace(/·\s*Kursi\s+(\d+)/i, "· No. $1")
+        .trim()
     );
   }
   return [];
@@ -245,7 +248,9 @@ export async function renderTicketCardPngDataUrl(
       highlight: true,
       lines:
         seats.length > 0
-          ? seats.map((seat, idx) => `Kursi ${idx + 1}: ${seat}`)
+          ? seats.length === 1
+            ? [seats[0]]
+            : seats.map((seat, idx) => `${idx + 1}. ${seat}`)
           : ["-"],
     },
   ];
@@ -271,13 +276,42 @@ export async function renderTicketCardPngDataUrl(
   ctx.fillStyle = "#FFFFFF";
   ctx.fillRect(0, 0, width, totalHeight);
 
-  // Header editorial gelap
+  // Header editorial gelap dengan logo gereja di pojok kanan atas
   ctx.fillStyle = "#0A0010";
   ctx.fillRect(0, 0, width, headerHeight);
 
   // Garis aksen emas/ungu tipis di bawah header
   ctx.fillStyle = isVip ? "#D6B87A" : "#8A00B8";
   ctx.fillRect(0, headerHeight - 8, width, 8);
+
+  const headerLogoImg = await loadChurchLogoImage();
+  if (headerLogoImg) {
+    const logoSize = 112;
+    const logoCenterX = width - paddingX - logoSize / 2;
+    const logoCenterY = 122;
+    const outerRadius = logoSize / 2;
+    const innerRadius = outerRadius - 8;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(logoCenterX, logoCenterY, outerRadius, 0, Math.PI * 2);
+    ctx.fillStyle = "#FFFFFF";
+    ctx.fill();
+    ctx.restore();
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(logoCenterX, logoCenterY, innerRadius, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.drawImage(
+      headerLogoImg,
+      logoCenterX - innerRadius,
+      logoCenterY - innerRadius,
+      innerRadius * 2,
+      innerRadius * 2
+    );
+    ctx.restore();
+  }
 
   ctx.fillStyle = "#E7CF9B";
   ctx.font = "600 24px sans-serif";
