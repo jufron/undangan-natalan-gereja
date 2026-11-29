@@ -2,9 +2,22 @@
   "entities": {
     "Rsvp": {
       "title": "Rsvp",
-      "description": "Data konfirmasi kehadiran tamu Ibadah Perayaan Natal Bersama 2026 beserta kategori dan nomor kursi.",
+      "description": "Data konfirmasi kehadiran tamu Ibadah Perayaan Natal Bersama 2026 beserta akun Google terverifikasi, kategori, dan nomor kursi.",
       "type": "object",
       "properties": {
+        "uid": {
+          "type": "string",
+          "description": "UID akun Google pendaftar sebagai kunci unik 1 akun = 1 pendaftaran.",
+          "minLength": 10,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "googleEmail": {
+          "type": "string",
+          "description": "Email akun Google terverifikasi milik pendaftar untuk pemulihan tiket lintas perangkat.",
+          "minLength": 3,
+          "maxLength": 254
+        },
         "namaLengkap": {
           "type": "string",
           "description": "Nama lengkap pendaftar utama.",
@@ -27,7 +40,7 @@
         },
         "phoneHash": {
           "type": "string",
-          "description": "Hash SHA-256 hex dari nomorHpKanonik sebagai kunci unik dokumen.",
+          "description": "Hash SHA-256 hex dari nomorHpKanonik untuk menjaga keunikan nomor HP.",
           "minLength": 64,
           "maxLength": 64,
           "pattern": "^[a-f0-9]{64}$"
@@ -71,6 +84,8 @@
         }
       },
       "required": [
+        "uid",
+        "googleEmail",
         "namaLengkap",
         "nomorHp",
         "nomorHpKanonik",
@@ -87,16 +102,23 @@
     },
     "RsvpPhoneLock": {
       "title": "RsvpPhoneLock",
-      "description": "Penanda unik non-PII berbasis hash SHA-256 nomor HP untuk menolak pengisian ganda secara atomik.",
+      "description": "Penanda unik non-PII berbasis hash SHA-256 nomor HP untuk menolak pengisian ganda lintas akun.",
       "type": "object",
       "properties": {
+        "uid": {
+          "type": "string",
+          "description": "UID akun Google pendaftar yang menautkan kunci nomor HP ke dokumen RSVP.",
+          "minLength": 10,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time",
           "description": "Waktu pencatatan kunci unik di server Firestore."
         }
       },
-      "required": ["createdAt"]
+      "required": ["uid", "createdAt"]
     },
     "SeatLock": {
       "title": "SeatLock",
@@ -123,10 +145,17 @@
         },
         "phoneHash": {
           "type": "string",
-          "description": "Hash SHA-256 nomor HP pendaftar untuk penautan atomik ke dokumen RSVP.",
+          "description": "Hash SHA-256 nomor HP pendaftar.",
           "minLength": 64,
           "maxLength": 64,
           "pattern": "^[a-f0-9]{64}$"
+        },
+        "uid": {
+          "type": "string",
+          "description": "UID akun Google pendaftar untuk penautan atomik ke dokumen RSVP.",
+          "minLength": 10,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
         },
         "createdAt": {
           "type": "string",
@@ -134,15 +163,15 @@
           "description": "Waktu pencatatan kursi di server Firestore."
         }
       },
-      "required": ["tier", "side", "row", "col", "phoneHash", "createdAt"]
+      "required": ["tier", "side", "row", "col", "phoneHash", "uid", "createdAt"]
     }
   },
   "firestore": {
-    "/rsvps/{phoneHash}": {
+    "/rsvps/{rsvpId}": {
       "schema": {
         "$ref": "#/entities/Rsvp"
       },
-      "description": "Menyimpan data RSVP lengkap tamu beserta kursi terpilih. Hanya dapat dibuat satu kali per nomor HP unik dan hanya dapat dibaca oleh akun panitia terverifikasi."
+      "description": "Menyimpan data RSVP lengkap tamu beserta kursi terpilih dengan ID dokumen sesuai UID Google (1 akun = 1 RSVP). Tamu hanya dapat membaca dokumen miliknya sendiri; panitia dapat membaca seluruh daftar."
     },
     "/rsvp_phones/{phoneHash}": {
       "schema": {

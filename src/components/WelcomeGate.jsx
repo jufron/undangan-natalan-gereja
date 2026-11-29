@@ -1,6 +1,8 @@
-import { useEffect, useRef } from "react";
-import { ArrowLeft, ArrowRight } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { AlertCircle, ArrowLeft, ArrowRight, Loader2 } from "lucide-react";
+import { signInWithPopup } from "firebase/auth";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { auth, googleAuthProvider } from "../lib/firebase";
 import { EVENT } from "../config/event";
 import { CONTENT } from "../config/content";
 import LogoMark from "./LogoMark";
@@ -14,13 +16,18 @@ import {
 
 /**
  * Gerbang pembuka dua tahap dengan identitas gereja di bagian atas,
- * pembeda kategori VIP/Reguler dari link undangan, serta pemilihan kursi terintegrasi.
+ * wajib masuk akun Google sebelum RSVP untuk mencegah isi ulang pasca clear cache,
+ * pemulihan otomatis undangan & kursi, serta denah 300 kursi VIP/Reguler.
  */
 export default function WelcomeGate({
   stage,
   kategoriTamu = "reguler",
+  authUser = null,
+  authReady = false,
+  checkingRsvp = false,
   onOpenForm,
   onBackToWelcome,
+  onSwitchAccount,
   onUnlock,
 }) {
   const shouldReduceMotion = useReducedMotion();
@@ -44,7 +51,11 @@ export default function WelcomeGate({
         <motion.div key="welcome-form" {...transitionProps}>
           <WelcomeFormStep
             kategoriTamu={kategoriTamu}
+            authUser={authUser}
+            authReady={authReady}
+            checkingRsvp={checkingRsvp}
             onBackToWelcome={onBackToWelcome}
+            onSwitchAccount={onSwitchAccount}
             onUnlock={onUnlock}
             shouldReduceMotion={shouldReduceMotion}
           />
@@ -178,11 +189,18 @@ function WelcomeCover({ kategoriTamu, onOpenForm }) {
 
 function WelcomeFormStep({
   kategoriTamu,
+  authUser,
+  authReady,
+  checkingRsvp,
   onBackToWelcome,
+  onSwitchAccount,
   onUnlock,
   shouldReduceMotion,
 }) {
   const formHeadingRef = useRef(null);
+  const [signingIn, setSigningIn] = useState(false);
+  const [signInError, setSignInError] = useState("");
+
   const tierLabel =
     kategoriTamu === "vip"
       ? CONTENT.welcome.tierVipLabel
@@ -196,6 +214,19 @@ function WelcomeFormStep({
     return () => window.clearTimeout(timer);
   }, [shouldReduceMotion]);
 
+  async function handleGoogleSignIn() {
+    if (signingIn) return;
+    setSigningIn(true);
+    setSignInError("");
+    try {
+      await signInWithPopup(auth, googleAuthProvider);
+    } catch {
+      setSignInError(CONTENT.welcome.googleSignInError);
+    } finally {
+      setSigningIn(false);
+    }
+  }
+
   const leftColumn = (
     <div>
       <p className="text-xs sm:text-sm font-semibold tracking-[0.14em] text-[#9B793E] mb-2">
@@ -206,10 +237,12 @@ function WelcomeFormStep({
         tabIndex={-1}
         className="font-serif font-semibold text-3xl sm:text-4xl lg:text-[2.75rem] leading-[1.1] text-[#0A0010] tracking-tight text-balance focus:outline-none"
       >
-        {CONTENT.welcome.formStepTitle}
+        {authUser ? CONTENT.welcome.formStepTitle : CONTENT.welcome.googleGateTitle}
       </h1>
       <p className="mt-4 text-base text-[#6B5B75] leading-relaxed">
-        {CONTENT.welcome.formStepSubtitle}
+        {authUser
+          ? CONTENT.welcome.formStepSubtitle
+          : CONTENT.welcome.googleGateDescription}
       </p>
 
       <div className="mt-8 pt-6 border-t border-[#E9E6EC] space-y-2 text-sm text-[#1A0B22]">
@@ -241,13 +274,59 @@ function WelcomeFormStep({
         </div>
       </header>
 
-      {/* Form tunggal: bagian atas 2 kolom + denah 300 kursi penuh di bawah */}
       <main className="max-w-5xl w-full mx-auto pt-10 sm:pt-14 pb-8">
-        <RsvpForm
-          kategoriTamu={kategoriTamu}
-          leftColumn={leftColumn}
-          onSuccess={onUnlock}
-        />
+        {!authReady || checkingRsvp ? (
+          <div className="py-16 flex items-center justify-center gap-3 text-sm sm:text-base text-[#6B5B75]">
+            <Loader2 className="w-5 h-5 animate-spin text-[#8A00B8]" aria-hidden="true" />
+            <span>{CONTENT.welcome.googleCheckingLabel}</span>
+          </div>
+        ) : !authUser ? (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
+            <div className="lg:col-span-6">{leftColumn}</div>
+
+            <div className="lg:col-span-6 lg:pt-8 space-y-5">
+              <div className="border-t border-[#E9E6EC] pt-6 space-y-5">
+                <p className="text-sm sm:text-base text-[#1A0B22] leading-relaxed">
+                  Gunakan akun Google pribadi Anda untuk verifikasi pendaftaran. Setelah masuk, Anda dapat mengisi data kehadiran dan memilih nomor kursi, atau langsung melihat tiket Anda jika sudah pernah mendaftar.
+                </p>
+
+                {signInError && (
+                  <div
+                    role="alert"
+                    className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 flex items-start gap-2.5"
+                  >
+                    <AlertCircle className="w-5 h-5 text-red-700 shrink-0 mt-0.5" aria-hidden="true" />
+                    <span>{signInError}</span>
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  onClick={handleGoogleSignIn}
+                  disabled={signingIn}
+                  className="w-full sm:w-auto min-h-[48px] px-7 py-3 rounded-lg bg-[#8A00B8] hover:bg-[#6E0094] text-white font-semibold text-base disabled:opacity-65 transition-colors duration-200 inline-flex items-center justify-center gap-2.5 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8A00B8] cursor-pointer"
+                >
+                  {signingIn && (
+                    <Loader2 className="w-4 h-4 animate-spin shrink-0" aria-hidden="true" />
+                  )}
+                  <span>
+                    {signingIn
+                      ? CONTENT.welcome.googleGateLoading
+                      : CONTENT.welcome.googleGateButton}
+                  </span>
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <RsvpForm
+            kategoriTamu={kategoriTamu}
+            authUser={authUser}
+            onSwitchAccount={onSwitchAccount}
+            leftColumn={leftColumn}
+            onSuccess={onUnlock}
+          />
+        )}
       </main>
     </div>
   );

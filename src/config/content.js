@@ -17,6 +17,16 @@ export const CONTENT = {
     backButton: "Kembali ke sambutan",
     tierVipLabel: "Undangan VIP · Baris 1–2",
     tierRegulerLabel: "Undangan Reguler · Baris 3–15",
+    googleGateTitle: "Masuk dengan Akun Google",
+    googleGateDescription:
+      "Untuk mencegah pengisian ulang dan menjaga ketersediaan kursi, setiap akun Google hanya dapat mendaftar satu kali. Jika Anda sudah pernah mendaftar sebelumnya atau baru membersihkan cache, undangan dan nomor kursi Anda akan otomatis dipulihkan.",
+    googleGateButton: "Masuk dengan Google",
+    googleGateLoading: "Menghubungkan akun Google...",
+    googleCheckingLabel: "Memeriksa status pendaftaran akun Anda...",
+    googleSignInError:
+      "Proses masuk dengan Google dibatalkan atau gagal. Silakan coba lagi.",
+    googleActiveAccountLabel: "Akun Google aktif:",
+    googleSwitchAccountButton: "Ganti Akun",
   },
   hero: {
     label: "Undangan",
@@ -133,6 +143,10 @@ export const CONTENT = {
     title: "Status Kehadiran & Kursi Anda",
     guestMetaTemplate: "Atas nama {nama} · {jumlah} peserta",
     seatHeading: "Nomor Kursi Terdaftar",
+    accountLabel: "Terdaftar dengan akun Google",
+    restoredNotice:
+      "Data undangan dan nomor kursi Anda dipulihkan otomatis dari akun Google.",
+    signOutButton: "Keluar Akun Google",
     singleFormNote:
       "Konfirmasi kehadiran beserta nomor kursi Anda telah tersimpan di database.",
   },

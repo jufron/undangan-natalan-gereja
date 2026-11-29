@@ -192,6 +192,7 @@ export default function PanitiaPanel({ onBack }) {
       return (
         String(row.namaLengkap || "").toLowerCase().includes(queryText) ||
         String(row.nomorHp || "").toLowerCase().includes(queryText) ||
+        String(row.googleEmail || "").toLowerCase().includes(queryText) ||
         String(row.alamat || "").toLowerCase().includes(queryText) ||
         companions.includes(queryText) ||
         seatsText.includes(queryText)
@@ -203,6 +204,7 @@ export default function PanitiaPanel({ onBack }) {
     const headers = [
       "Waktu Daftar (WITA)",
       "Nama Lengkap",
+      "Akun Google",
       "Nomor HP",
       "Kategori",
       "Nomor Kursi",
@@ -214,6 +216,7 @@ export default function PanitiaPanel({ onBack }) {
     const rows = filteredGuests.map((item) => [
       formatWitaDateTime(item.createdAt),
       item.namaLengkap,
+      item.googleEmail || "",
       `'${item.nomorHp}`,
       item.kategoriTamu === "vip" ? "VIP" : "Reguler",
       Array.isArray(item.kursiLabels) ? item.kursiLabels.join(" | ") : "",
@@ -576,6 +579,11 @@ export default function PanitiaPanel({ onBack }) {
                                   Teman: {row.namaPendamping.join(", ")}
                                 </p>
                               )}
+                            {row.googleEmail && (
+                              <p className="text-[#1A0B22] break-all">
+                                Akun: {row.googleEmail}
+                              </p>
+                            )}
                             <p>{row.alamat}</p>
                             <p>Sumber: {row.sumberUndangan}</p>
                           </td>
@@ -608,6 +616,11 @@ export default function PanitiaPanel({ onBack }) {
                         <span className="text-[#6B5B75]">{row.sumberUndangan}</span>
                       </p>
                       <p className="text-sm text-[#6B5B75]">{row.alamat}</p>
+                      {row.googleEmail && (
+                        <p className="text-xs text-[#6B5B75] break-all">
+                          Akun: {row.googleEmail}
+                        </p>
+                      )}
                       {Array.isArray(row.namaPendamping) &&
                         row.namaPendamping.length > 0 && (
                           <p className="text-xs text-[#6B5B75]">

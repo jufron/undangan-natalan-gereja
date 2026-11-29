@@ -5,6 +5,8 @@ import { CONTENT } from "../config/content";
 import { formatSeatLabel } from "../utils/seats";
 import { validateRsvpForm } from "../utils/validators";
 import {
+  AlreadyRegisteredError,
+  AuthRequiredError,
   DuplicatePhoneError,
   SeatOccupiedError,
   submitRsvpToFirestore,
@@ -29,6 +31,8 @@ const INITIAL_FORM = {
  */
 export default function RsvpForm({
   kategoriTamu = "reguler",
+  authUser = null,
+  onSwitchAccount = null,
   leftColumn = null,
   onSuccess,
 }) {
@@ -49,6 +53,12 @@ export default function RsvpForm({
   const seatSectionRef = useRef(null);
 
   useEffect(() => {
+    if (!authUser?.uid) {
+      setLoadingSeats(false);
+      return;
+    }
+
+    setLoadingSeats(true);
     const unsubscribe = subscribeOccupiedSeats(
       (occupiedMap) => {
         setOccupiedSeats(occupiedMap);
@@ -73,7 +83,7 @@ export default function RsvpForm({
     );
 
     return () => unsubscribe();
-  }, []);
+  }, [authUser?.uid]);
 
   function clearFieldError(field) {
     setErrors((prev) => {
@@ -199,10 +209,27 @@ export default function RsvpForm({
       if (onSuccess) {
         onSuccess({
           ...payload,
+          uid: savedRecord.uid,
+          googleEmail: savedRecord.googleEmail,
           kursiLabels: savedRecord.kursiLabels,
         });
       }
     } catch (error) {
+      if (error instanceof AlreadyRegisteredError && error.existingRecord) {
+        if (onSuccess) {
+          onSuccess({
+            ...error.existingRecord,
+            restoredFromAccount: true,
+          });
+        }
+        return;
+      }
+
+      if (error instanceof AuthRequiredError) {
+        setSubmitError(error.message);
+        return;
+      }
+
       if (error instanceof DuplicatePhoneError) {
         const dupMsg = error.message || CONTENT.rsvp.validation.duplicatePhone;
         setErrors((prev) => ({ ...prev, nomorHp: dupMsg }));
@@ -260,6 +287,27 @@ export default function RsvpForm({
         )}
 
         <div className={`${leftColumn ? "lg:col-span-7" : "lg:col-span-12"} space-y-6`}>
+          {authUser?.email && (
+            <div className="pb-4 border-b border-[#E9E6EC] flex flex-wrap items-center justify-between gap-3">
+              <div className="text-xs sm:text-sm text-[#6B5B75] min-w-0">
+                <span>{CONTENT.welcome.googleActiveAccountLabel} </span>
+                <span className="font-semibold text-[#1A0B22] break-all">
+                  {authUser.email}
+                </span>
+              </div>
+
+              {onSwitchAccount && (
+                <button
+                  type="button"
+                  onClick={onSwitchAccount}
+                  className="min-h-[44px] px-3 py-1.5 rounded-lg border border-[#D5CEDB] bg-white hover:border-[#8A00B8] text-xs sm:text-sm font-medium text-[#1A0B22] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  {CONTENT.welcome.googleSwitchAccountButton}
+                </button>
+              )}
+            </div>
+          )}
+
           {/* 1. Nama lengkap */}
           <div>
             <label

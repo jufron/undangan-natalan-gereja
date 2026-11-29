@@ -10,14 +10,25 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    function isPanitia() {
+    function isVerifiedUser() {
       return isSignedIn()
-        && request.auth.token.email_verified == true
+        && request.auth.token.email_verified == true;
+    }
+
+    function isPanitia() {
+      return isVerifiedUser()
         && request.auth.token.email == 'jufrontamoama@gmail.com';
     }
 
     function incoming() {
       return request.resource.data;
+    }
+
+    function isValidUid(id) {
+      return id is string
+        && id.size() >= 10
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
 
     function isValidHashId(id) {
@@ -39,14 +50,16 @@ service cloud.firestore {
     }
 
     function isValidPhoneLock(data) {
-      return data.keys().hasAll(['createdAt'])
-        && data.keys().hasOnly(['createdAt'])
+      return data.keys().hasAll(['uid', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'createdAt'])
+        && isValidUid(data.uid)
+        && data.uid == request.auth.uid
         && data.createdAt == request.time;
     }
 
     function isValidSeatLock(data, seatId) {
-      return data.keys().hasAll(['tier', 'side', 'row', 'col', 'phoneHash', 'createdAt'])
-        && data.keys().hasOnly(['tier', 'side', 'row', 'col', 'phoneHash', 'createdAt'])
+      return data.keys().hasAll(['tier', 'side', 'row', 'col', 'phoneHash', 'uid', 'createdAt'])
+        && data.keys().hasOnly(['tier', 'side', 'row', 'col', 'phoneHash', 'uid', 'createdAt'])
         && data.tier is string
         && data.tier in ['vip', 'reguler']
         && data.side is string
@@ -61,11 +74,15 @@ service cloud.firestore {
         && ((data.side == 'kiri' && seatId.matches('^KIRI-.*')) || (data.side == 'kanan' && seatId.matches('^KANAN-.*')))
         && isSeatMatchesTier(seatId, data.tier)
         && isValidHashId(data.phoneHash)
+        && isValidUid(data.uid)
+        && data.uid == request.auth.uid
         && data.createdAt == request.time;
     }
 
-    function isValidRsvp(data, phoneHash) {
+    function isValidRsvp(data, rsvpId) {
       return data.keys().hasAll([
+          'uid',
+          'googleEmail',
           'namaLengkap',
           'nomorHp',
           'nomorHpKanonik',
@@ -80,6 +97,8 @@ service cloud.firestore {
           'createdAt'
         ])
         && data.keys().hasOnly([
+          'uid',
+          'googleEmail',
           'namaLengkap',
           'nomorHp',
           'nomorHpKanonik',
@@ -93,6 +112,13 @@ service cloud.firestore {
           'kursiLabels',
           'createdAt'
         ])
+        && isValidUid(data.uid)
+        && data.uid == rsvpId
+        && data.uid == request.auth.uid
+        && data.googleEmail is string
+        && data.googleEmail.size() >= 3
+        && data.googleEmail.size() <= 254
+        && data.googleEmail == request.auth.token.email
         && data.namaLengkap is string
         && data.namaLengkap.size() >= 3
         && data.namaLengkap.size() <= 120
@@ -104,8 +130,6 @@ service cloud.firestore {
         && data.nomorHpKanonik.size() >= 11
         && data.nomorHpKanonik.size() <= 16
         && data.nomorHpKanonik.matches('^\\+62[0-9]{8,13}$')
-        && data.phoneHash is string
-        && data.phoneHash == phoneHash
         && isValidHashId(data.phoneHash)
         && data.alamat is string
         && data.alamat.size() >= 1
@@ -173,28 +197,34 @@ service cloud.firestore {
     }
 
     match /rsvp_phones/{phoneHash} {
-      allow get: if isValidHashId(phoneHash);
+      allow get: if isVerifiedUser() && isValidHashId(phoneHash);
       allow list: if false;
-      allow create: if isValidHashId(phoneHash)
+      allow create: if isVerifiedUser()
+        && isValidHashId(phoneHash)
         && isValidPhoneLock(incoming())
-        && existsAfter(/databases/$(database)/documents/rsvps/$(phoneHash));
+        && existsAfter(/databases/$(database)/documents/rsvps/$(request.auth.uid))
+        && getAfter(/databases/$(database)/documents/rsvps/$(request.auth.uid)).data.phoneHash == phoneHash;
       allow update, delete: if false;
     }
 
     match /seats/{seatId} {
-      allow get, list: if true;
-      allow create: if isValidSeatId(seatId)
+      allow get, list: if isVerifiedUser();
+      allow create: if isVerifiedUser()
+        && isValidSeatId(seatId)
         && isValidSeatLock(incoming(), seatId)
-        && existsAfter(/databases/$(database)/documents/rsvps/$(incoming().phoneHash));
+        && existsAfter(/databases/$(database)/documents/rsvps/$(request.auth.uid))
+        && getAfter(/databases/$(database)/documents/rsvps/$(request.auth.uid)).data.phoneHash == incoming().phoneHash;
       allow update, delete: if false;
     }
 
-    match /rsvps/{phoneHash} {
-      allow get: if isValidHashId(phoneHash) && isPanitia();
+    match /rsvps/{rsvpId} {
+      allow get: if isPanitia() || (isVerifiedUser() && rsvpId == request.auth.uid);
       allow list: if isPanitia();
-      allow create: if isValidHashId(phoneHash)
-        && isValidRsvp(incoming(), phoneHash)
-        && existsAfter(/databases/$(database)/documents/rsvp_phones/$(phoneHash));
+      allow create: if isVerifiedUser()
+        && isValidUid(rsvpId)
+        && rsvpId == request.auth.uid
+        && isValidRsvp(incoming(), rsvpId)
+        && existsAfter(/databases/$(database)/documents/rsvp_phones/$(incoming().phoneHash));
       allow update, delete: if false;
     }
   }

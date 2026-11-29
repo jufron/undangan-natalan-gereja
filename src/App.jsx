@@ -1,6 +1,13 @@
 import { useEffect, useState } from "react";
+import { onAuthStateChanged, signOut } from "firebase/auth";
+import { auth } from "./lib/firebase";
+import { fetchGuestRsvpByUid } from "./lib/rsvpService";
 import { getGuestTierFromUrl } from "./utils/seats";
-import { loadGuestSession, saveGuestSession } from "./utils/storage";
+import {
+  clearGuestSession,
+  loadGuestSession,
+  saveGuestSession,
+} from "./utils/storage";
 import WelcomeGate from "./components/WelcomeGate";
 import Hero from "./components/Hero";
 import Greeting from "./components/Greeting";
@@ -26,6 +33,10 @@ export default function App() {
   const [kategoriTamu, setKategoriTamu] = useState(() => getGuestTierFromUrl());
   const [showPanitia, setShowPanitia] = useState(() => isPanitiaQueryActive());
 
+  const [authUser, setAuthUser] = useState(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [checkingRsvp, setCheckingRsvp] = useState(false);
+
   useEffect(() => {
     function handlePopState() {
       setShowPanitia(isPanitiaQueryActive());
@@ -34,6 +45,62 @@ export default function App() {
     window.addEventListener("popstate", handlePopState);
     return () => window.removeEventListener("popstate", handlePopState);
   }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
+      if (cancelled) return;
+      setAuthUser(currentUser);
+      setAuthReady(true);
+
+      if (!currentUser || showPanitia) {
+        setCheckingRsvp(false);
+        return;
+      }
+
+      const localSession = loadGuestSession();
+      if (localSession?.unlocked && localSession.uid === currentUser.uid) {
+        setCheckingRsvp(false);
+        return;
+      }
+
+      // Cek apakah akun Google ini sudah terdaftar di Firestore untuk pemulihan otomatis
+      setCheckingRsvp(true);
+      try {
+        const existingRecord = await fetchGuestRsvpByUid(currentUser.uid);
+        if (cancelled) return;
+
+        if (existingRecord) {
+          const restored = saveGuestSession({
+            uid: currentUser.uid,
+            googleEmail: existingRecord.googleEmail || currentUser.email || "",
+            namaLengkap: existingRecord.namaLengkap,
+            jumlahPeserta: existingRecord.jumlahPeserta,
+            kategoriTamu: existingRecord.kategoriTamu,
+            kursiLabels: existingRecord.kursiLabels,
+            restoredFromAccount: true,
+          });
+          setSession(restored);
+          setStage("unlocked");
+        } else if (localSession?.uid && localSession.uid !== currentUser.uid) {
+          clearGuestSession();
+          setSession(null);
+        }
+      } catch {
+        // Biarkan pengguna tetap dapat melihat halaman atau mencoba ulang
+      } finally {
+        if (!cancelled) {
+          setCheckingRsvp(false);
+        }
+      }
+    });
+
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
+  }, [showPanitia]);
 
   function openPanitiaView() {
     const url = new URL(window.location.href);
@@ -53,13 +120,31 @@ export default function App() {
 
   function handleUnlock(payload) {
     const saved = saveGuestSession({
+      uid: payload.uid || authUser?.uid || "",
+      googleEmail: payload.googleEmail || authUser?.email || "",
       namaLengkap: payload.namaLengkap,
       jumlahPeserta: payload.jumlahPeserta,
       kategoriTamu: payload.kategoriTamu,
       kursiLabels: payload.kursiLabels,
+      restoredFromAccount: Boolean(payload.restoredFromAccount),
     });
     setSession(saved);
     setStage("unlocked");
+    window.scrollTo({ top: 0, behavior: "auto" });
+  }
+
+  async function handleSwitchGoogleAccount() {
+    await signOut(auth);
+    clearGuestSession();
+    setSession(null);
+    setStage("form");
+  }
+
+  async function handleGuestSignOut() {
+    await signOut(auth);
+    clearGuestSession();
+    setSession(null);
+    setStage("welcome");
     window.scrollTo({ top: 0, behavior: "auto" });
   }
 
@@ -72,8 +157,12 @@ export default function App() {
       <WelcomeGate
         stage={stage}
         kategoriTamu={kategoriTamu}
+        authUser={authUser}
+        authReady={authReady}
+        checkingRsvp={checkingRsvp}
         onOpenForm={() => setStage("form")}
         onBackToWelcome={() => setStage("welcome")}
+        onSwitchAccount={handleSwitchGoogleAccount}
         onUnlock={handleUnlock}
       />
     );
@@ -86,7 +175,10 @@ export default function App() {
         <Greeting />
         <Countdown />
         <EventDetails />
-        <RsvpSummarySection session={session} />
+        <RsvpSummarySection
+          session={session}
+          onSignOut={handleGuestSignOut}
+        />
         <ShareSection />
       </main>
       <Footer onOpenPanitia={openPanitiaView} />

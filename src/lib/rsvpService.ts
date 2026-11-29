@@ -10,7 +10,7 @@ import {
   Timestamp,
   writeBatch,
 } from "firebase/firestore";
-import { db, handleFirestoreError, OperationType } from "./firebase.ts";
+import { auth, db, handleFirestoreError, OperationType } from "./firebase.ts";
 import {
   formatSeatLabel,
   GuestTier,
@@ -21,9 +21,30 @@ import {
 const ALLOWED_SOURCES = new Set(["Teman", "Keluarga", "Gereja", "Media Sosial"]);
 const MAX_GUESTS = 3;
 
+export class AuthRequiredError extends Error {
+  constructor(
+    message = "Silakan masuk dengan akun Google terlebih dahulu sebelum mengirim konfirmasi."
+  ) {
+    super(message);
+    this.name = "AuthRequiredError";
+  }
+}
+
+export class AlreadyRegisteredError extends Error {
+  existingRecord: RsvpRecord;
+
+  constructor(existingRecord: RsvpRecord) {
+    super(
+      "Akun Google ini sudah pernah mendaftar sebelumnya. Data undangan dan nomor kursi Anda akan dipulihkan."
+    );
+    this.name = "AlreadyRegisteredError";
+    this.existingRecord = existingRecord;
+  }
+}
+
 export class DuplicatePhoneError extends Error {
   constructor(
-    message = "Nomor HP ini sudah terdaftar. Pengisian ganda tidak diperbolehkan."
+    message = "Nomor HP ini sudah terdaftar pada undangan lain. Pengisian ganda tidak diperbolehkan."
   ) {
     super(message);
     this.name = "DuplicatePhoneError";
@@ -78,6 +99,8 @@ export interface SubmitRsvpPayload {
 
 export interface RsvpRecord {
   id: string;
+  uid: string;
+  googleEmail: string;
   namaLengkap: string;
   nomorHp: string;
   nomorHpKanonik: string;
@@ -177,15 +200,58 @@ function sanitizeAndValidatePayload(payload: SubmitRsvpPayload) {
   };
 }
 
+/**
+ * Mengambil data RSVP milik akun Google yang sedang login untuk pemulihan otomatis
+ * saat cache dibersihkan atau berpindah perangkat.
+ */
+export async function fetchGuestRsvpByUid(
+  uid: string
+): Promise<RsvpRecord | null> {
+  if (!uid) return null;
+  const rsvpPath = `rsvps/${uid}`;
+  try {
+    const snap = await getDoc(doc(db, "rsvps", uid));
+    if (!snap.exists()) {
+      return null;
+    }
+    return mapSnapshotToRecord(snap.id, snap.data());
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, rsvpPath);
+  }
+}
+
 export async function submitRsvpToFirestore(payload: SubmitRsvpPayload) {
+  const currentUser = auth.currentUser;
+  if (!currentUser || !currentUser.uid || !currentUser.email || !currentUser.emailVerified) {
+    throw new AuthRequiredError();
+  }
+
+  const uid = currentUser.uid;
+  const googleEmail = currentUser.email.slice(0, 254);
+
   const sanitized = sanitizeAndValidatePayload(payload);
   const phoneHash = await hashCanonicalPhone(sanitized.nomorHpKanonik);
   const phoneLockPath = `rsvp_phones/${phoneHash}`;
-  const rsvpPath = `rsvps/${phoneHash}`;
+  const rsvpPath = `rsvps/${uid}`;
 
   const phoneLockRef = doc(db, "rsvp_phones", phoneHash);
-  const rsvpRef = doc(db, "rsvps", phoneHash);
+  const rsvpRef = doc(db, "rsvps", uid);
 
+  // 1. Cek apakah akun Google ini sudah terdaftar (1 akun = 1 RSVP)
+  let existingRsvpSnap;
+  try {
+    existingRsvpSnap = await getDoc(rsvpRef);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, rsvpPath);
+  }
+
+  if (existingRsvpSnap.exists()) {
+    throw new AlreadyRegisteredError(
+      mapSnapshotToRecord(existingRsvpSnap.id, existingRsvpSnap.data())
+    );
+  }
+
+  // 2. Cek keunikan nomor HP lintas akun
   let existingLockSnap;
   try {
     existingLockSnap = await getDoc(phoneLockRef);
@@ -197,7 +263,7 @@ export async function submitRsvpToFirestore(payload: SubmitRsvpPayload) {
     throw new DuplicatePhoneError();
   }
 
-  // Cek seluruh kursi terpilih sebelum menulis batch
+  // 3. Cek seluruh kursi terpilih sebelum menulis batch
   const seatRefs = sanitized.kursiIds.map((seatId) => ({
     seatId,
     ref: doc(db, "seats", seatId),
@@ -222,6 +288,7 @@ export async function submitRsvpToFirestore(payload: SubmitRsvpPayload) {
 
   const batch = writeBatch(db);
   batch.set(phoneLockRef, {
+    uid,
     createdAt: serverTimestamp(),
   });
 
@@ -232,11 +299,14 @@ export async function submitRsvpToFirestore(payload: SubmitRsvpPayload) {
       row: item.parsed.row,
       col: item.parsed.col,
       phoneHash,
+      uid,
       createdAt: serverTimestamp(),
     });
   }
 
   batch.set(rsvpRef, {
+    uid,
+    googleEmail,
     ...sanitized,
     phoneHash,
     createdAt: serverTimestamp(),
@@ -245,8 +315,14 @@ export async function submitRsvpToFirestore(payload: SubmitRsvpPayload) {
   try {
     await batch.commit();
   } catch (error) {
-    // Antisipasi race condition nomor HP atau kursi yang dipesan di milidetik bersamaan
+    // Antisipasi race condition akun, nomor HP, atau kursi di milidetik bersamaan
     try {
+      const recheckRsvp = await getDoc(rsvpRef);
+      if (recheckRsvp.exists()) {
+        throw new AlreadyRegisteredError(
+          mapSnapshotToRecord(recheckRsvp.id, recheckRsvp.data())
+        );
+      }
       const recheckPhone = await getDoc(phoneLockRef);
       if (recheckPhone.exists()) {
         throw new DuplicatePhoneError();
@@ -263,6 +339,7 @@ export async function submitRsvpToFirestore(payload: SubmitRsvpPayload) {
       }
     } catch (recheckError) {
       if (
+        recheckError instanceof AlreadyRegisteredError ||
         recheckError instanceof DuplicatePhoneError ||
         recheckError instanceof SeatOccupiedError
       ) {
@@ -273,7 +350,9 @@ export async function submitRsvpToFirestore(payload: SubmitRsvpPayload) {
   }
 
   return {
-    id: phoneHash,
+    id: uid,
+    uid,
+    googleEmail,
     ...sanitized,
   };
 }
@@ -334,6 +413,8 @@ function mapSnapshotToRecord(
 
   return {
     id,
+    uid: String(data.uid || ""),
+    googleEmail: String(data.googleEmail || ""),
     namaLengkap: String(data.namaLengkap || ""),
     nomorHp: String(data.nomorHp || ""),
     nomorHpKanonik: String(data.nomorHpKanonik || ""),
@@ -371,7 +452,10 @@ export function buildRsvpSummary(rows: RsvpRecord[]) {
     if (row.sumberUndangan in bySource) {
       bySource[row.sumberUndangan] += Number(row.jumlahPeserta) || 1;
     }
-    const seatCount = row.kursiIds.length > 0 ? row.kursiIds.length : Number(row.jumlahPeserta) || 1;
+    const seatCount =
+      row.kursiIds.length > 0
+        ? row.kursiIds.length
+        : Number(row.jumlahPeserta) || 1;
     if (row.kategoriTamu === "vip") {
       vipSeatsCount += seatCount;
     } else {
