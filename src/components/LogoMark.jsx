@@ -1,35 +1,25 @@
 import { useState } from "react";
 import fallbackLogoSvg from "../assets/logo.svg";
 
+export const CHURCH_LOGO_SRC = "/assets/aistudio/Logo_2_5727e836.png";
 export const FALLBACK_CHURCH_LOGO_SRC = fallbackLogoSvg;
 
-// Otomatis menggunakan src/assets/logo.png jika tersedia; jika belum ada, gunakan logo.svg
-const logoModules = import.meta.glob("../assets/logo.{png,jpg,jpeg,webp}", {
-  eager: true,
-});
-export const CHURCH_LOGO_SRC =
-  logoModules["../assets/logo.png"]?.default ||
-  Object.values(logoModules)[0]?.default ||
-  fallbackLogoSvg;
-
-const customLogoSrc = CHURCH_LOGO_SRC;
-
 /**
- * Menampilkan logo dengan wadah putih bersih tanpa efek bayangan berlebih.
+ * Menampilkan logo gereja secara transparan tanpa wadah atau garis tepi putih.
  */
 export default function LogoMark({ size = "md", className = "" }) {
-  const [logoSrc, setLogoSrc] = useState(customLogoSrc);
+  const [logoSrc, setLogoSrc] = useState(CHURCH_LOGO_SRC);
 
   const dimensions =
     size === "sm"
-      ? "w-12 h-12 p-1"
+      ? "w-12 h-12"
       : size === "lg"
-      ? "w-20 h-20 sm:w-24 sm:h-24 p-1.5"
-      : "w-16 h-16 p-1.5";
+      ? "w-20 h-20 sm:w-24 sm:h-24"
+      : "w-16 h-16";
 
   return (
     <div
-      className={`${dimensions} rounded-full bg-white border border-[#E9E6EC] flex items-center justify-center shrink-0 ${className}`}
+      className={`${dimensions} flex items-center justify-center shrink-0 ${className}`}
     >
       <img
         src={logoSrc}
@@ -42,7 +32,7 @@ export default function LogoMark({ size = "md", className = "" }) {
             setLogoSrc(fallbackLogoSvg);
           }
         }}
-        className="w-full h-full object-contain rounded-full"
+        className="w-full h-full object-contain"
       />
     </div>
   );

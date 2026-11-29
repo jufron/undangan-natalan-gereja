@@ -121,13 +121,15 @@ export async function generateTicketQrDataUrl(
   if (ctx && logoImg) {
     const centerX = canvas.width / 2;
     const centerY = canvas.height / 2;
-    const badgeRadius = Math.round(canvas.width * 0.11);
-    const logoRadius = Math.round(badgeRadius * 0.78);
+    const badgeSize = Math.round(canvas.width * 0.24);
+    const badgeX = Math.round(centerX - badgeSize / 2);
+    const badgeY = Math.round(centerY - badgeSize / 2);
+    const badgeRadius = Math.round(badgeSize * 0.18);
 
-    // Latar putih bulat bersih di tengah QR agar modul QR sekitar tidak terganggu
+    // Latar putih kotak membulat bersih di tengah QR agar modul QR sekitar tidak terganggu
+    // dan tulisan "gkkd bali" pada logo tetap utuh tanpa terpotong lingkaran
     ctx.save();
-    ctx.beginPath();
-    ctx.arc(centerX, centerY, badgeRadius, 0, Math.PI * 2);
+    drawRoundedRect(ctx, badgeX, badgeY, badgeSize, badgeSize, badgeRadius);
     ctx.fillStyle = "#FFFFFF";
     ctx.fill();
     ctx.lineWidth = Math.max(2, Math.round(canvas.width * 0.005));
@@ -135,19 +137,18 @@ export async function generateTicketQrDataUrl(
     ctx.stroke();
     ctx.restore();
 
-    // Gambar logo gereja tepat di tengah lingkaran
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(centerX, centerY, logoRadius, 0, Math.PI * 2);
-    ctx.clip();
-    ctx.drawImage(
-      logoImg,
-      centerX - logoRadius,
-      centerY - logoRadius,
-      logoRadius * 2,
-      logoRadius * 2
+    const pad = Math.round(badgeSize * 0.08);
+    const maxDrawSize = badgeSize - pad * 2;
+    const scale = Math.min(
+      maxDrawSize / (logoImg.width || maxDrawSize),
+      maxDrawSize / (logoImg.height || maxDrawSize)
     );
-    ctx.restore();
+    const drawW = (logoImg.width || maxDrawSize) * scale;
+    const drawH = (logoImg.height || maxDrawSize) * scale;
+    const drawX = centerX - drawW / 2;
+    const drawY = centerY - drawH / 2;
+
+    ctx.drawImage(logoImg, drawX, drawY, drawW, drawH);
   }
 
   return canvas.toDataURL("image/png");
@@ -286,31 +287,20 @@ export async function renderTicketCardPngDataUrl(
 
   const headerLogoImg = await loadChurchLogoImage();
   if (headerLogoImg) {
-    const logoSize = 112;
-    const logoCenterX = width - paddingX - logoSize / 2;
-    const logoCenterY = 122;
-    const outerRadius = logoSize / 2;
-    const innerRadius = outerRadius - 8;
+    const logoBoxSize = 118;
+    const logoBoxX = width - paddingX - logoBoxSize;
+    const logoBoxY = 63;
 
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(logoCenterX, logoCenterY, outerRadius, 0, Math.PI * 2);
-    ctx.fillStyle = "#FFFFFF";
-    ctx.fill();
-    ctx.restore();
-
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(logoCenterX, logoCenterY, innerRadius, 0, Math.PI * 2);
-    ctx.clip();
-    ctx.drawImage(
-      headerLogoImg,
-      logoCenterX - innerRadius,
-      logoCenterY - innerRadius,
-      innerRadius * 2,
-      innerRadius * 2
+    const scale = Math.min(
+      logoBoxSize / (headerLogoImg.width || logoBoxSize),
+      logoBoxSize / (headerLogoImg.height || logoBoxSize)
     );
-    ctx.restore();
+    const drawW = (headerLogoImg.width || logoBoxSize) * scale;
+    const drawH = (headerLogoImg.height || logoBoxSize) * scale;
+    const drawX = logoBoxX + (logoBoxSize - drawW) / 2;
+    const drawY = logoBoxY + (logoBoxSize - drawH) / 2;
+
+    ctx.drawImage(headerLogoImg, drawX, drawY, drawW, drawH);
   }
 
   ctx.fillStyle = "#E7CF9B";

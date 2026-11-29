@@ -252,8 +252,20 @@ export default function RsvpSummarySection({ session, onSignOut }) {
 
                 <div className="sm:col-span-2">
                   <dt className="text-xs text-[#6B5B75]">Nomor Kursi</dt>
-                  <dd className="font-semibold text-[#0A0010] tabular-nums mt-0.5">
-                    {seatLabels.length > 0 ? seatLabels.join(" · ") : "-"}
+                  <dd className="font-semibold text-[#0A0010] tabular-nums mt-1">
+                    {seatLabels.length === 0 ? (
+                      "-"
+                    ) : seatLabels.length === 1 ? (
+                      <p>{seatLabels[0]}</p>
+                    ) : (
+                      <ul className="space-y-1.5">
+                        {seatLabels.map((seat, idx) => (
+                          <li key={`${seat}-${idx}`}>
+                            {idx + 1}. {seat}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
                   </dd>
                 </div>
               </dl>
