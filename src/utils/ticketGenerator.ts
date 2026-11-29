@@ -1,6 +1,9 @@
 import QRCode from "qrcode";
-import { EVENT } from "../config/event";
 import { CONTENT } from "../config/content";
+import {
+  CHURCH_LOGO_SRC,
+  FALLBACK_CHURCH_LOGO_SRC,
+} from "../components/LogoMark";
 import { buildRegistrationCode, formatSeatLabel } from "./seats";
 
 export interface TicketSessionData {
@@ -23,7 +26,9 @@ export function getTicketSeatLabels(session: TicketSessionData): string[] {
     return session.kursiIds.map((id) => formatSeatLabel(id));
   }
   if (Array.isArray(session.kursiLabels) && session.kursiLabels.length > 0) {
-    return session.kursiLabels;
+    return session.kursiLabels.map((label) =>
+      String(label).replace(/\s*\((VIP|Reguler)\)$/i, "").trim()
+    );
   }
   return [];
 }
@@ -35,53 +40,114 @@ export function getTicketRegistrationCode(session: TicketSessionData): string {
   );
 }
 
-/**
- * Menyusun isi teks lengkap di dalam QR Code agar langsung terbaca saat dipindai
- * oleh kamera HP atau pemindai panitia di meja registrasi.
- */
-export function buildTicketQrPayload(session: TicketSessionData): string {
-  const code = getTicketRegistrationCode(session);
-  const tierLabel = session.kategoriTamu === "vip" ? "VIP (Baris 1-2)" : "REGULER (Baris 3-15)";
-  const seats = getTicketSeatLabels(session);
+export function formatCompanionsSummary(session: TicketSessionData): string {
   const companions = Array.isArray(session.namaPendamping)
     ? session.namaPendamping.filter(Boolean)
     : [];
-  const participantLine =
-    companions.length > 0
-      ? `${session.jumlahPeserta} orang (Teman: ${companions.join(", ")})`
-      : `${session.jumlahPeserta || 1} orang`;
-
-  const lines = [
-    `E-TIKET ${EVENT.title.toUpperCase()}`,
-    `Gereja: ${CONTENT.churchName}`,
-    `Kode: ${code}`,
-    `Kategori: ${tierLabel}`,
-    `Nama: ${session.namaLengkap || "-"}`,
-    `Peserta: ${participantLine}`,
-    ...(session.nomorHp ? [`No. HP: ${session.nomorHp}`] : []),
-    `Posisi Kursi: ${seats.length > 0 ? seats.join(" | ") : "-"}`,
-    `Jadwal: ${EVENT.dateLabel} · ${EVENT.timeLabel}`,
-    `Lokasi: ${EVENT.locationName || CONTENT.details.cards.locationFallback}`,
-    `Catatan: Tunjukkan undangan ini saat registrasi ulang.`,
-  ];
-
-  return lines.join("\n");
+  if (companions.length === 0) {
+    return "Tidak ada (hadir sendiri)";
+  }
+  return `${companions.length} orang (${companions.join(", ")})`;
 }
 
+/**
+ * Menyusun isi QR Code yang ringkas dan terstruktur agar cepat dipindai Google Camera:
+ * Nama, Alamat, Nomor HP, Orang dibawa, Tipe tempat duduk, dan Nomor kursi.
+ */
+export function buildTicketQrPayload(session: TicketSessionData): string {
+  const tierLabel = session.kategoriTamu === "vip" ? "VIP" : "Reguler";
+  const seats = getTicketSeatLabels(session);
+  const companionsText = formatCompanionsSummary(session);
+
+  return [
+    `Nama: ${session.namaLengkap || "-"}`,
+    `Alamat: ${session.alamat || "-"}`,
+    `No. HP: ${session.nomorHp || "-"}`,
+    `Orang dibawa: ${companionsText}`,
+    `Tipe: ${tierLabel}`,
+    `Kursi: ${seats.length > 0 ? seats.join(" | ") : "-"}`,
+  ].join("\n");
+}
+
+function loadImage(src: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => resolve(img);
+    img.onerror = (err) => reject(err);
+    img.src = src;
+  });
+}
+
+async function loadChurchLogoImage(): Promise<HTMLImageElement | null> {
+  try {
+    return await loadImage(CHURCH_LOGO_SRC);
+  } catch {
+    try {
+      return await loadImage(FALLBACK_CHURCH_LOGO_SRC);
+    } catch {
+      return null;
+    }
+  }
+}
+
+/**
+ * Menghasilkan QR Code dengan Error Correction Level H dan logo gereja di posisi tengah,
+ * tetap optimal dan cepat terbaca oleh Google Camera.
+ */
 export async function generateTicketQrDataUrl(
   session: TicketSessionData,
-  size = 480
+  size = 520
 ): Promise<string> {
   const payload = buildTicketQrPayload(session);
-  return QRCode.toDataURL(payload, {
+  const canvas = document.createElement("canvas");
+
+  await QRCode.toCanvas(canvas, payload, {
     width: size,
     margin: 2,
-    errorCorrectionLevel: "M",
+    errorCorrectionLevel: "H",
     color: {
       dark: "#0A0010",
       light: "#FFFFFF",
     },
   });
+
+  const ctx = canvas.getContext("2d");
+  const logoImg = await loadChurchLogoImage();
+
+  if (ctx && logoImg) {
+    const centerX = canvas.width / 2;
+    const centerY = canvas.height / 2;
+    const badgeRadius = Math.round(canvas.width * 0.11);
+    const logoRadius = Math.round(badgeRadius * 0.78);
+
+    // Latar putih bulat bersih di tengah QR agar modul QR sekitar tidak terganggu
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(centerX, centerY, badgeRadius, 0, Math.PI * 2);
+    ctx.fillStyle = "#FFFFFF";
+    ctx.fill();
+    ctx.lineWidth = Math.max(2, Math.round(canvas.width * 0.005));
+    ctx.strokeStyle = "#E9E6EC";
+    ctx.stroke();
+    ctx.restore();
+
+    // Gambar logo gereja tepat di tengah lingkaran
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(centerX, centerY, logoRadius, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.drawImage(
+      logoImg,
+      centerX - logoRadius,
+      centerY - logoRadius,
+      logoRadius * 2,
+      logoRadius * 2
+    );
+    ctx.restore();
+  }
+
+  return canvas.toDataURL("image/png");
 }
 
 function wrapCanvasText(
@@ -129,22 +195,13 @@ function drawRoundedRect(
   ctx.closePath();
 }
 
-function loadImage(src: string): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.onload = () => resolve(img);
-    img.onerror = (err) => reject(err);
-    img.src = src;
-  });
-}
-
 /**
- * Merakit kartu e-tiket lengkap berformat PNG resolusi tinggi (siap simpan ke galeri HP).
+ * Merakit Undangan Digital lengkap berformat PNG resolusi tinggi untuk disimpan ke handphone.
  */
 export async function renderTicketCardPngDataUrl(
   session: TicketSessionData
 ): Promise<string> {
-  const qrDataUrl = await generateTicketQrDataUrl(session, 560);
+  const qrDataUrl = await generateTicketQrDataUrl(session, 580);
   const qrImg = await loadImage(qrDataUrl);
 
   const width = 1080;
@@ -155,68 +212,55 @@ export async function renderTicketCardPngDataUrl(
   const tempCtx = tempCanvas.getContext("2d")!;
 
   const seats = getTicketSeatLabels(session);
-  const companions = Array.isArray(session.namaPendamping)
-    ? session.namaPendamping.filter(Boolean)
-    : [];
   const code = getTicketRegistrationCode(session);
   const isVip = session.kategoriTamu === "vip";
-  const tierDisplay = isVip ? "TAMU VIP · BARIS 1–2" : "TAMU REGULER · BARIS 3–15";
+  const tierDisplay = isVip ? "VIP" : "Reguler";
+  const companionsText = formatCompanionsSummary(session);
 
-  const participantText =
-    companions.length > 0
-      ? `${session.jumlahPeserta} orang (${session.namaLengkap}, ${companions.join(", ")})`
-      : `${session.jumlahPeserta || 1} orang (${session.namaLengkap})`;
-
+  tempCtx.font = "600 28px sans-serif";
   const detailEntries: Array<{ label: string; lines: string[]; highlight?: boolean }> = [
     {
-      label: "NAMA PENDAFTAR",
-      lines: (() => {
-        tempCtx.font = "600 30px sans-serif";
-        return wrapCanvasText(tempCtx, session.namaLengkap || "-", contentWidth);
-      })(),
+      label: "NAMA",
+      lines: wrapCanvasText(tempCtx, session.namaLengkap || "-", contentWidth),
     },
     {
-      label: "PESERTA HADIR",
-      lines: (() => {
-        tempCtx.font = "500 26px sans-serif";
-        return wrapCanvasText(tempCtx, participantText, contentWidth);
-      })(),
+      label: "ALAMAT",
+      lines: wrapCanvasText(tempCtx, session.alamat || "-", contentWidth),
     },
-    ...(session.nomorHp
-      ? [
-          {
-            label: "NOMOR HP",
-            lines: [session.nomorHp],
-          },
-        ]
-      : []),
     {
-      label: "POSISI KURSI TERDAFTAR",
+      label: "NOMOR HP",
+      lines: [session.nomorHp || "-"],
+    },
+    {
+      label: "ORANG DIBAWA",
+      lines: wrapCanvasText(tempCtx, companionsText, contentWidth),
+    },
+    {
+      label: "TIPE TEMPAT DUDUK",
+      highlight: true,
+      lines: [tierDisplay],
+    },
+    {
+      label: "NOMOR KURSI",
       highlight: true,
       lines:
         seats.length > 0
           ? seats.map((seat, idx) => `Kursi ${idx + 1}: ${seat}`)
           : ["-"],
     },
-    {
-      label: "WAKTU & LOKASI ACARA",
-      lines: [
-        `${EVENT.dateLabel} · ${EVENT.timeLabel}`,
-        EVENT.locationName || CONTENT.details.cards.locationFallback,
-      ],
-    },
   ];
 
   // Hitung tinggi kanvas secara dinamis agar tidak ada teks terpotong
   let detailsHeight = 0;
   for (const entry of detailEntries) {
-    detailsHeight += 34 + entry.lines.length * 38 + 26;
+    detailsHeight += 34 + entry.lines.length * 38 + 24;
   }
 
-  const headerHeight = 290;
+  const headerHeight = 250;
   const qrBlockHeight = 520;
-  const noticeHeight = 185;
-  const totalHeight = headerHeight + 70 + qrBlockHeight + 40 + detailsHeight + 30 + noticeHeight + 60;
+  const noticeHeight = 180;
+  const totalHeight =
+    headerHeight + 60 + qrBlockHeight + 36 + detailsHeight + 28 + noticeHeight + 60;
 
   const canvas = document.createElement("canvas");
   canvas.width = width;
@@ -231,29 +275,25 @@ export async function renderTicketCardPngDataUrl(
   ctx.fillStyle = "#0A0010";
   ctx.fillRect(0, 0, width, headerHeight);
 
-  // Garis aksen emas tipis di bawah header
+  // Garis aksen emas/ungu tipis di bawah header
   ctx.fillStyle = isVip ? "#D6B87A" : "#8A00B8";
   ctx.fillRect(0, headerHeight - 8, width, 8);
 
   ctx.fillStyle = "#E7CF9B";
   ctx.font = "600 24px sans-serif";
-  ctx.fillText(CONTENT.churchName.toUpperCase(), paddingX, 82);
+  ctx.fillText(CONTENT.churchName.toUpperCase(), paddingX, 80);
 
   ctx.fillStyle = "#FFFFFF";
-  ctx.font = "700 46px Georgia, serif";
-  ctx.fillText(EVENT.title, paddingX, 146);
+  ctx.font = "700 50px Georgia, serif";
+  ctx.fillText(CONTENT.rsvpSummary.ticketHeading, paddingX, 146);
 
-  ctx.fillStyle = "#E9E6EC";
-  ctx.font = "500 26px sans-serif";
-  ctx.fillText(`${EVENT.dateLabel} · ${EVENT.timeLabel}`, paddingX, 198);
-
-  // Baris kategori & kode registrasi di header
+  // Tipe & kode registrasi tanpa pengulangan jadwal/lokasi
   ctx.fillStyle = isVip ? "#D6B87A" : "#E7CF9B";
   ctx.font = "700 24px sans-serif";
-  ctx.fillText(`${tierDisplay}   ·   KODE: ${code}`, paddingX, 248);
+  ctx.fillText(`TIPE: ${tierDisplay.toUpperCase()}   ·   KODE: ${code}`, paddingX, 202);
 
-  // Blok QR Code terpusat
-  let cursorY = headerHeight + 56;
+  // Blok QR Code berlogo tengah
+  let cursorY = headerHeight + 52;
   const qrBoxSize = 400;
   const qrBoxX = (width - qrBoxSize) / 2;
 
@@ -269,14 +309,14 @@ export async function renderTicketCardPngDataUrl(
   ctx.font = "500 22px sans-serif";
   ctx.textAlign = "center";
   ctx.fillText(
-    "Pindai QR Code di meja registrasi untuk verifikasi kehadiran & kursi",
+    "Pindai QR Code di meja registrasi untuk verifikasi data & kursi",
     width / 2,
     cursorY
   );
   ctx.textAlign = "left";
 
   // Garis pemisah tipis sebelum rincian
-  cursorY += 34;
+  cursorY += 32;
   ctx.fillStyle = "#E9E6EC";
   ctx.fillRect(paddingX, cursorY, contentWidth, 2);
   cursorY += 42;
@@ -299,7 +339,7 @@ export async function renderTicketCardPngDataUrl(
   }
 
   // Kotak pengingat wajib membawa undangan saat registrasi
-  cursorY += 6;
+  cursorY += 4;
   ctx.fillStyle = "#FBF8FD";
   drawRoundedRect(ctx, paddingX, cursorY, contentWidth, noticeHeight, 16);
   ctx.fill();
@@ -344,7 +384,7 @@ export function triggerPngDownload(dataUrl: string, filename: string) {
 
 export function buildSafeTicketFilename(
   namaLengkap: string,
-  suffix = "tiket"
+  suffix = "undangan-digital"
 ): string {
   const slug = String(namaLengkap || "tamu")
     .toLowerCase()

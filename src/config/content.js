@@ -140,7 +140,7 @@ export const CONTENT = {
   },
   rsvpSummary: {
     kicker: "Konfirmasi Tercatat",
-    title: "Status Kehadiran, Kursi & E-Tiket Anda",
+    title: "Status Kehadiran & Undangan Digital",
     guestMetaTemplate: "Atas nama {nama} · {jumlah} peserta",
     seatHeading: "Posisi Kursi Terdaftar",
     accountLabel: "Terdaftar dengan akun Google",
@@ -149,18 +149,18 @@ export const CONTENT = {
     signOutButton: "Keluar Akun Google",
     singleFormNote:
       "Konfirmasi kehadiran beserta nomor kursi Anda telah tersimpan di database.",
-    registrationNoticeTitle: "Wajib Dibawa Saat Registrasi Acara",
+    registrationNoticeTitle: "Wajib Dibawa Saat Registrasi",
     registrationNoticeBody:
-      "Mohon simpan kartu e-tiket & QR Code di bawah ini ke handphone Anda, lalu bawakan dan tunjukkan kepada petugas saat registrasi ulang di lokasi acara.",
-    ticketHeading: "Kartu E-Tiket Undangan Digital",
+      "Simpan Undangan Digital & QR Code ini di handphone Anda, lalu wajib dibawakan dan ditunjukkan saat registrasi undangan berlangsung.",
+    ticketHeading: "Undangan Digital",
     ticketCodeLabel: "Kode Registrasi",
-    downloadPassButton: "Unduh Kartu E-Tiket (PNG)",
+    downloadPassButton: "Unduh Undangan Digital (PNG)",
     downloadQrOnlyButton: "Unduh QR Saja (PNG)",
     downloadingLabel: "Menyiapkan gambar PNG...",
     downloadSuccessMessage:
-      "Kartu e-tiket berhasil diunduh. Cek folder Unduhan atau Galeri di handphone Anda.",
+      "Undangan Digital berhasil diunduh. Cek folder Unduhan atau Galeri di handphone Anda.",
     qrScanHint:
-      "Pindai QR Code ini di meja registrasi untuk menampilkan nama lengkap, peserta, kategori, dan posisi kursi Anda.",
+      "Pindai QR Code di meja registrasi untuk melihat nama, alamat, nomor HP, orang dibawa, tipe, dan nomor kursi.",
   },
   panitia: {
     kicker: "Panel Panitia",

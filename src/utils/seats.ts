@@ -69,8 +69,7 @@ export function formatSeatLabel(seatId: string): string {
   const parsed = parseSeatId(seatId);
   if (!parsed) return seatId;
   const sideLabel = parsed.side === "kiri" ? "Sayap Kiri" : "Sayap Kanan";
-  const tierSuffix = parsed.tier === "vip" ? " (VIP)" : " (Reguler)";
-  return `${sideLabel} · Baris ${parsed.row} · Kursi ${parsed.col}${tierSuffix}`;
+  return `${sideLabel} · Baris ${parsed.row} · Kursi ${parsed.col}`;
 }
 
 export function isSeatAllowedForTier(seatId: string, tier: GuestTier): boolean {

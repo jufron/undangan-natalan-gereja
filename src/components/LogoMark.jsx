@@ -1,14 +1,18 @@
 import { useState } from "react";
 import fallbackLogoSvg from "../assets/logo.svg";
 
+export const FALLBACK_CHURCH_LOGO_SRC = fallbackLogoSvg;
+
 // Otomatis menggunakan src/assets/logo.png jika tersedia; jika belum ada, gunakan logo.svg
 const logoModules = import.meta.glob("../assets/logo.{png,jpg,jpeg,webp}", {
   eager: true,
 });
-const customLogoSrc =
+export const CHURCH_LOGO_SRC =
   logoModules["../assets/logo.png"]?.default ||
   Object.values(logoModules)[0]?.default ||
   fallbackLogoSvg;
+
+const customLogoSrc = CHURCH_LOGO_SRC;
 
 /**
  * Menampilkan logo dengan wadah putih bersih tanpa efek bayangan berlebih.

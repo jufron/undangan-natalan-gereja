@@ -65,7 +65,8 @@ export default function App() {
         localSession.uid === currentUser.uid &&
         Array.isArray(localSession.kursiIds) &&
         localSession.kursiIds.length > 0 &&
-        Boolean(localSession.nomorHp)
+        Boolean(localSession.nomorHp) &&
+        Boolean(localSession.alamat)
       ) {
         setCheckingRsvp(false);
         return;

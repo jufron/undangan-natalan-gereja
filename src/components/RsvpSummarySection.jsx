@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { CheckCircle2, Download, Loader2, LogOut, QrCode, Smartphone } from "lucide-react";
 import { CONTENT } from "../config/content";
-import { EVENT } from "../config/event";
 import {
   buildSafeTicketFilename,
+  formatCompanionsSummary,
   generateTicketQrDataUrl,
   getTicketRegistrationCode,
   getTicketSeatLabels,
@@ -13,21 +13,20 @@ import {
 import Reveal from "./Reveal";
 
 /**
- * Menampilkan ringkasan konfirmasi kehadiran, pengingat wajib membawa undangan,
- * serta kartu e-tiket digital ber-QR Code lengkap yang dapat diunduh sebagai PNG ke handphone.
+ * Menampilkan ringkasan konfirmasi kehadiran serta kartu Undangan Digital ber-QR Code
+ * dengan logo gereja di tengah, rincian ringkas, dan pengingat wajib membawa undangan.
  */
 export default function RsvpSummarySection({ session, onSignOut }) {
   const guestName = session?.namaLengkap || "";
   const guestCount = session?.jumlahPeserta || 1;
-  const companions = Array.isArray(session?.namaPendamping)
-    ? session.namaPendamping.filter(Boolean)
-    : [];
+  const address = session?.alamat || "";
   const phone = session?.nomorHp || "";
   const isVip = session?.kategoriTamu === "vip";
-  const kategoriLabel = isVip ? "Tamu VIP" : "Tamu Reguler";
+  const tierValue = isVip ? "VIP" : "Reguler";
   const googleEmail = session?.googleEmail || "";
   const restoredFromAccount = Boolean(session?.restoredFromAccount);
   const seatLabels = getTicketSeatLabels(session || {});
+  const companionsSummary = formatCompanionsSummary(session || { jumlahPeserta: guestCount });
   const registrationCode = getTicketRegistrationCode(session || { namaLengkap: guestName });
 
   const [qrDataUrl, setQrDataUrl] = useState("");
@@ -38,7 +37,7 @@ export default function RsvpSummarySection({ session, onSignOut }) {
     let cancelled = false;
     if (!guestName) return;
 
-    generateTicketQrDataUrl(session, 440)
+    generateTicketQrDataUrl(session, 480)
       .then((url) => {
         if (!cancelled) {
           setQrDataUrl(url);
@@ -55,11 +54,11 @@ export default function RsvpSummarySection({ session, onSignOut }) {
     };
   }, [
     guestName,
-    guestCount,
+    address,
     phone,
     isVip,
+    companionsSummary,
     registrationCode,
-    companions.join("|"),
     seatLabels.join("|"),
   ]);
 
@@ -69,7 +68,10 @@ export default function RsvpSummarySection({ session, onSignOut }) {
     setDownloadNotice("");
     try {
       const pngUrl = await renderTicketCardPngDataUrl(session);
-      triggerPngDownload(pngUrl, buildSafeTicketFilename(guestName, "e-tiket"));
+      triggerPngDownload(
+        pngUrl,
+        buildSafeTicketFilename(guestName, "undangan-digital")
+      );
       setDownloadNotice(CONTENT.rsvpSummary.downloadSuccessMessage);
     } finally {
       setDownloadingType("");
@@ -110,7 +112,7 @@ export default function RsvpSummarySection({ session, onSignOut }) {
               </h2>
             </Reveal>
 
-            {/* Pengingat wajib membawa undangan / e-tiket untuk registrasi */}
+            {/* Pengingat wajib membawa undangan saat registrasi berlangsung */}
             <div className="rounded-lg border border-[#D5CEDB] bg-[#FBF8FD] p-4 sm:p-5 space-y-2">
               <div className="flex items-center gap-2 text-sm font-semibold text-[#3B0052]">
                 <Smartphone className="w-4 h-4 shrink-0 text-[#8A00B8]" aria-hidden="true" />
@@ -135,24 +137,9 @@ export default function RsvpSummarySection({ session, onSignOut }) {
                     {CONTENT.rsvpSummary.guestMetaTemplate
                       .replace("{nama}", guestName)
                       .replace("{jumlah}", String(guestCount))}{" "}
-                    · {kategoriLabel}
+                    · {tierValue}
                   </span>
                 </div>
-
-                {seatLabels.length > 0 && (
-                  <div className="pt-2 space-y-1.5">
-                    <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#9B793E]">
-                      {CONTENT.rsvpSummary.seatHeading}
-                    </p>
-                    <ul className="space-y-1 text-base font-semibold text-[#0A0010] tabular-nums">
-                      {seatLabels.map((label, idx) => (
-                        <li key={`summary-seat-${label}-${idx}`}>
-                          Kursi {idx + 1}: {label}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
 
                 <p className="text-base sm:text-lg font-medium text-[#1A0B22] leading-relaxed">
                   {CONTENT.rsvp.successTemplate.replace("{nama}", guestName)}
@@ -193,14 +180,14 @@ export default function RsvpSummarySection({ session, onSignOut }) {
           </div>
         </div>
 
-        {/* Kartu E-Tiket Digital & QR Code Siap Simpan ke Handphone */}
+        {/* Kartu Undangan Digital & QR Code berlogo gereja di tengah */}
         <div className="rounded-xl border border-[#D5CEDB] bg-[#FBF8FD] overflow-hidden">
           <div className="bg-[#0A0010] text-white px-5 sm:px-8 py-5 border-b-4 border-[#D6B87A] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <p className="text-xs font-semibold tracking-[0.14em] text-[#E7CF9B]">
                 {CONTENT.churchName}
               </p>
-              <h3 className="font-serif text-2xl font-semibold text-white mt-0.5">
+              <h3 className="font-serif text-2xl sm:text-3xl font-semibold text-white mt-0.5">
                 {CONTENT.rsvpSummary.ticketHeading}
               </h3>
             </div>
@@ -216,17 +203,17 @@ export default function RsvpSummarySection({ session, onSignOut }) {
           </div>
 
           <div className="p-5 sm:p-8 grid grid-cols-1 md:grid-cols-12 gap-8 items-center">
-            {/* Kolom kiri: QR Code */}
+            {/* Kolom kiri: QR Code dengan logo gereja di tengah */}
             <div className="md:col-span-5 flex flex-col items-center text-center space-y-3">
               <div className="p-3.5 rounded-lg bg-white inline-flex items-center justify-center">
                 {qrDataUrl ? (
                   <img
                     src={qrDataUrl}
-                    alt={`QR Code registrasi atas nama ${guestName}`}
-                    className="w-48 h-48 sm:w-52 sm:h-52 object-contain"
+                    alt={`QR Code Undangan Digital atas nama ${guestName}`}
+                    className="w-52 h-52 sm:w-56 sm:h-56 object-contain"
                   />
                 ) : (
-                  <div className="w-48 h-48 sm:w-52 sm:h-52 flex items-center justify-center text-[#6B5B75]">
+                  <div className="w-52 h-52 sm:w-56 sm:h-56 flex items-center justify-center text-[#6B5B75]">
                     <Loader2 className="w-6 h-6 animate-spin" aria-hidden="true" />
                   </div>
                 )}
@@ -236,57 +223,57 @@ export default function RsvpSummarySection({ session, onSignOut }) {
               </p>
             </div>
 
-            {/* Kolom kanan: Rincian lengkap data tamu, posisi kursi & tombol simpan ke HP */}
+            {/* Kolom kanan: Rincian ringkas sesuai isi QR + tombol unduh */}
             <div className="md:col-span-7 space-y-5">
               <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4 text-sm border-b border-[#E9E6EC] pb-5">
                 <div>
-                  <dt className="text-xs text-[#6B5B75]">Nama Pendaftar</dt>
+                  <dt className="text-xs text-[#6B5B75]">Nama</dt>
                   <dd className="font-semibold text-[#0A0010] mt-0.5">{guestName}</dd>
                 </div>
 
                 <div>
-                  <dt className="text-xs text-[#6B5B75]">Kategori Undangan</dt>
+                  <dt className="text-xs text-[#6B5B75]">Tipe Tempat Duduk</dt>
                   <dd
                     className={`font-semibold mt-0.5 ${
                       isVip ? "text-[#9B793E]" : "text-[#8A00B8]"
                     }`}
                   >
-                    {kategoriLabel} ({isVip ? "Baris 1–2" : "Baris 3–15"})
+                    {tierValue}
                   </dd>
                 </div>
 
                 <div>
-                  <dt className="text-xs text-[#6B5B75]">Jumlah & Nama Peserta</dt>
-                  <dd className="font-medium text-[#1A0B22] mt-0.5">
-                    {guestCount} orang
-                    {companions.length > 0 ? ` · Teman: ${companions.join(", ")}` : ""}
+                  <dt className="text-xs text-[#6B5B75]">Nomor HP</dt>
+                  <dd className="font-medium text-[#1A0B22] tabular-nums mt-0.5">
+                    {phone || "-"}
                   </dd>
                 </div>
 
-                {phone && (
-                  <div>
-                    <dt className="text-xs text-[#6B5B75]">Nomor HP</dt>
-                    <dd className="font-medium text-[#1A0B22] tabular-nums mt-0.5">
-                      {phone}
-                    </dd>
-                  </div>
-                )}
+                <div>
+                  <dt className="text-xs text-[#6B5B75]">Orang Dibawa</dt>
+                  <dd className="font-medium text-[#1A0B22] mt-0.5">
+                    {companionsSummary}
+                  </dd>
+                </div>
 
                 <div className="sm:col-span-2">
-                  <dt className="text-xs text-[#6B5B75]">Posisi Kursi</dt>
+                  <dt className="text-xs text-[#6B5B75]">Alamat</dt>
+                  <dd className="font-medium text-[#1A0B22] mt-0.5">
+                    {address || "-"}
+                  </dd>
+                </div>
+
+                <div className="sm:col-span-2">
+                  <dt className="text-xs text-[#6B5B75]">Nomor Kursi</dt>
                   <dd className="font-semibold text-[#0A0010] tabular-nums mt-0.5">
                     {seatLabels.length > 0 ? seatLabels.join(" · ") : "-"}
                   </dd>
                 </div>
-
-                <div className="sm:col-span-2">
-                  <dt className="text-xs text-[#6B5B75]">Jadwal & Lokasi Acara</dt>
-                  <dd className="font-medium text-[#1A0B22] mt-0.5">
-                    {EVENT.dateLabel} · {EVENT.timeLabel} —{" "}
-                    {EVENT.locationName || CONTENT.details.cards.locationFallback}
-                  </dd>
-                </div>
               </dl>
+
+              <p className="text-xs sm:text-sm font-medium text-[#3B0052] leading-relaxed">
+                {CONTENT.rsvpSummary.registrationNoticeBody}
+              </p>
 
               <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3">
                 <button
