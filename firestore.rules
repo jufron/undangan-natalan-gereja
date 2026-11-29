@@ -26,9 +26,41 @@ service cloud.firestore {
         && id.matches('^[a-f0-9]{64}$');
     }
 
+    function isValidSeatId(seatId) {
+      return seatId is string
+        && seatId.size() >= 10
+        && seatId.size() <= 11
+        && seatId.matches('^(KIRI|KANAN)-(0[1-9]|1[0-5])-(0[1-9]|10)$');
+    }
+
+    function isSeatMatchesTier(seatId, tier) {
+      return (tier == 'vip' && seatId.matches('^(KIRI|KANAN)-0[12]-(0[1-9]|10)$'))
+        || (tier == 'reguler' && seatId.matches('^(KIRI|KANAN)-(0[3-9]|1[0-5])-(0[1-9]|10)$'));
+    }
+
     function isValidPhoneLock(data) {
       return data.keys().hasAll(['createdAt'])
         && data.keys().hasOnly(['createdAt'])
+        && data.createdAt == request.time;
+    }
+
+    function isValidSeatLock(data, seatId) {
+      return data.keys().hasAll(['tier', 'side', 'row', 'col', 'phoneHash', 'createdAt'])
+        && data.keys().hasOnly(['tier', 'side', 'row', 'col', 'phoneHash', 'createdAt'])
+        && data.tier is string
+        && data.tier in ['vip', 'reguler']
+        && data.side is string
+        && data.side in ['kiri', 'kanan']
+        && data.row is int
+        && data.row >= 1
+        && data.row <= 15
+        && data.col is int
+        && data.col >= 1
+        && data.col <= 10
+        && ((data.tier == 'vip' && data.row <= 2) || (data.tier == 'reguler' && data.row >= 3))
+        && ((data.side == 'kiri' && seatId.matches('^KIRI-.*')) || (data.side == 'kanan' && seatId.matches('^KANAN-.*')))
+        && isSeatMatchesTier(seatId, data.tier)
+        && isValidHashId(data.phoneHash)
         && data.createdAt == request.time;
     }
 
@@ -42,6 +74,9 @@ service cloud.firestore {
           'sumberUndangan',
           'jumlahPeserta',
           'namaPendamping',
+          'kategoriTamu',
+          'kursiIds',
+          'kursiLabels',
           'createdAt'
         ])
         && data.keys().hasOnly([
@@ -53,6 +88,9 @@ service cloud.firestore {
           'sumberUndangan',
           'jumlahPeserta',
           'namaPendamping',
+          'kategoriTamu',
+          'kursiIds',
+          'kursiLabels',
           'createdAt'
         ])
         && data.namaLengkap is string
@@ -90,6 +128,47 @@ service cloud.firestore {
           && data.namaPendamping[1].size() >= 1
           && data.namaPendamping[1].size() <= 120
         ))
+        && data.kategoriTamu is string
+        && data.kategoriTamu in ['vip', 'reguler']
+        && data.kursiIds is list
+        && data.kursiIds.size() == data.jumlahPeserta
+        && data.kursiIds.size() <= 3
+        && (data.kursiIds.size() < 1 || (
+          isValidSeatId(data.kursiIds[0])
+          && isSeatMatchesTier(data.kursiIds[0], data.kategoriTamu)
+          && existsAfter(/databases/$(database)/documents/seats/$(data.kursiIds[0]))
+        ))
+        && (data.kursiIds.size() < 2 || (
+          isValidSeatId(data.kursiIds[1])
+          && isSeatMatchesTier(data.kursiIds[1], data.kategoriTamu)
+          && data.kursiIds[0] != data.kursiIds[1]
+          && existsAfter(/databases/$(database)/documents/seats/$(data.kursiIds[1]))
+        ))
+        && (data.kursiIds.size() < 3 || (
+          isValidSeatId(data.kursiIds[2])
+          && isSeatMatchesTier(data.kursiIds[2], data.kategoriTamu)
+          && data.kursiIds[0] != data.kursiIds[2]
+          && data.kursiIds[1] != data.kursiIds[2]
+          && existsAfter(/databases/$(database)/documents/seats/$(data.kursiIds[2]))
+        ))
+        && data.kursiLabels is list
+        && data.kursiLabels.size() == data.jumlahPeserta
+        && data.kursiLabels.size() <= 3
+        && (data.kursiLabels.size() < 1 || (
+          data.kursiLabels[0] is string
+          && data.kursiLabels[0].size() >= 3
+          && data.kursiLabels[0].size() <= 60
+        ))
+        && (data.kursiLabels.size() < 2 || (
+          data.kursiLabels[1] is string
+          && data.kursiLabels[1].size() >= 3
+          && data.kursiLabels[1].size() <= 60
+        ))
+        && (data.kursiLabels.size() < 3 || (
+          data.kursiLabels[2] is string
+          && data.kursiLabels[2].size() >= 3
+          && data.kursiLabels[2].size() <= 60
+        ))
         && data.createdAt == request.time;
     }
 
@@ -99,6 +178,14 @@ service cloud.firestore {
       allow create: if isValidHashId(phoneHash)
         && isValidPhoneLock(incoming())
         && existsAfter(/databases/$(database)/documents/rsvps/$(phoneHash));
+      allow update, delete: if false;
+    }
+
+    match /seats/{seatId} {
+      allow get, list: if true;
+      allow create: if isValidSeatId(seatId)
+        && isValidSeatLock(incoming(), seatId)
+        && existsAfter(/databases/$(database)/documents/rsvps/$(incoming().phoneHash));
       allow update, delete: if false;
     }
 

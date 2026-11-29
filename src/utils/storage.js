@@ -19,6 +19,10 @@ export function loadGuestSession() {
       unlocked: true,
       namaLengkap: String(parsed.namaLengkap),
       jumlahPeserta: Number(parsed.jumlahPeserta) || 1,
+      kategoriTamu: parsed.kategoriTamu === "vip" ? "vip" : "reguler",
+      kursiLabels: Array.isArray(parsed.kursiLabels)
+        ? parsed.kursiLabels.map((item) => String(item))
+        : [],
       submittedAt: parsed.submittedAt || "",
     };
   } catch {
@@ -27,13 +31,22 @@ export function loadGuestSession() {
 }
 
 /**
- * Menyimpan status undangan terbuka dan ringkasan tamu ke localStorage.
+ * Menyimpan status undangan terbuka dan ringkasan tamu beserta nomor kursi ke localStorage.
  */
-export function saveGuestSession({ namaLengkap, jumlahPeserta }) {
+export function saveGuestSession({
+  namaLengkap,
+  jumlahPeserta,
+  kategoriTamu = "reguler",
+  kursiLabels = [],
+}) {
   const session = {
     unlocked: true,
     namaLengkap: String(namaLengkap || "").trim(),
     jumlahPeserta: Number(jumlahPeserta) || 1,
+    kategoriTamu: kategoriTamu === "vip" ? "vip" : "reguler",
+    kursiLabels: Array.isArray(kursiLabels)
+      ? kursiLabels.map((item) => String(item))
+      : [],
     submittedAt: new Date().toISOString(),
   };
 

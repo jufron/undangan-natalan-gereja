@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { getGuestTierFromUrl } from "./utils/seats";
 import { loadGuestSession, saveGuestSession } from "./utils/storage";
 import WelcomeGate from "./components/WelcomeGate";
 import Hero from "./components/Hero";
@@ -22,11 +23,13 @@ export default function App() {
   const [stage, setStage] = useState(() =>
     loadGuestSession()?.unlocked ? "unlocked" : "welcome"
   );
+  const [kategoriTamu, setKategoriTamu] = useState(() => getGuestTierFromUrl());
   const [showPanitia, setShowPanitia] = useState(() => isPanitiaQueryActive());
 
   useEffect(() => {
     function handlePopState() {
       setShowPanitia(isPanitiaQueryActive());
+      setKategoriTamu(getGuestTierFromUrl());
     }
     window.addEventListener("popstate", handlePopState);
     return () => window.removeEventListener("popstate", handlePopState);
@@ -52,6 +55,8 @@ export default function App() {
     const saved = saveGuestSession({
       namaLengkap: payload.namaLengkap,
       jumlahPeserta: payload.jumlahPeserta,
+      kategoriTamu: payload.kategoriTamu,
+      kursiLabels: payload.kursiLabels,
     });
     setSession(saved);
     setStage("unlocked");
@@ -66,6 +71,7 @@ export default function App() {
     return (
       <WelcomeGate
         stage={stage}
+        kategoriTamu={kategoriTamu}
         onOpenForm={() => setStage("form")}
         onBackToWelcome={() => setStage("welcome")}
         onUnlock={handleUnlock}

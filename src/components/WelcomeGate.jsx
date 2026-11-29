@@ -14,10 +14,11 @@ import {
 
 /**
  * Gerbang pembuka dua tahap dengan identitas gereja di bagian atas,
- * ornamen Natal garis modern (emas sampanye), dan animasi parallax halus.
+ * pembeda kategori VIP/Reguler dari link undangan, serta pemilihan kursi terintegrasi.
  */
 export default function WelcomeGate({
   stage,
+  kategoriTamu = "reguler",
   onOpenForm,
   onBackToWelcome,
   onUnlock,
@@ -37,11 +38,12 @@ export default function WelcomeGate({
     <AnimatePresence mode="wait">
       {stage === "welcome" ? (
         <motion.div key="welcome-cover" {...transitionProps}>
-          <WelcomeCover onOpenForm={onOpenForm} />
+          <WelcomeCover kategoriTamu={kategoriTamu} onOpenForm={onOpenForm} />
         </motion.div>
       ) : (
         <motion.div key="welcome-form" {...transitionProps}>
           <WelcomeFormStep
+            kategoriTamu={kategoriTamu}
             onBackToWelcome={onBackToWelcome}
             onUnlock={onUnlock}
             shouldReduceMotion={shouldReduceMotion}
@@ -52,8 +54,12 @@ export default function WelcomeGate({
   );
 }
 
-function WelcomeCover({ onOpenForm }) {
+function WelcomeCover({ kategoriTamu, onOpenForm }) {
   const coverRef = useRef(null);
+  const tierLabel =
+    kategoriTamu === "vip"
+      ? CONTENT.welcome.tierVipLabel
+      : CONTENT.welcome.tierRegulerLabel;
 
   return (
     <div
@@ -102,7 +108,7 @@ function WelcomeCover({ onOpenForm }) {
               {CONTENT.churchName}
             </p>
             <p className="text-[11px] sm:text-xs text-[#E9E6EC]/70">
-              {CONTENT.welcome.label}
+              {CONTENT.welcome.label} · {tierLabel}
             </p>
           </div>
         </div>
@@ -124,7 +130,7 @@ function WelcomeCover({ onOpenForm }) {
             <div className="inline-flex items-center gap-2 text-[#D6B87A] mb-4">
               <StarOfBethlehem className="w-5 h-5 shrink-0" />
               <span className="text-sm font-medium tracking-[0.16em] text-[#E7CF9B]">
-                {CONTENT.welcome.label}
+                {tierLabel}
               </span>
             </div>
 
@@ -170,8 +176,17 @@ function WelcomeCover({ onOpenForm }) {
   );
 }
 
-function WelcomeFormStep({ onBackToWelcome, onUnlock, shouldReduceMotion }) {
+function WelcomeFormStep({
+  kategoriTamu,
+  onBackToWelcome,
+  onUnlock,
+  shouldReduceMotion,
+}) {
   const formHeadingRef = useRef(null);
+  const tierLabel =
+    kategoriTamu === "vip"
+      ? CONTENT.welcome.tierVipLabel
+      : CONTENT.welcome.tierRegulerLabel;
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: shouldReduceMotion ? "auto" : "smooth" });
@@ -180,6 +195,30 @@ function WelcomeFormStep({ onBackToWelcome, onUnlock, shouldReduceMotion }) {
     }, 120);
     return () => window.clearTimeout(timer);
   }, [shouldReduceMotion]);
+
+  const leftColumn = (
+    <div>
+      <p className="text-xs sm:text-sm font-semibold tracking-[0.14em] text-[#9B793E] mb-2">
+        {CONTENT.churchName}
+      </p>
+      <h1
+        ref={formHeadingRef}
+        tabIndex={-1}
+        className="font-serif font-semibold text-3xl sm:text-4xl lg:text-[2.75rem] leading-[1.1] text-[#0A0010] tracking-tight text-balance focus:outline-none"
+      >
+        {CONTENT.welcome.formStepTitle}
+      </h1>
+      <p className="mt-4 text-base text-[#6B5B75] leading-relaxed">
+        {CONTENT.welcome.formStepSubtitle}
+      </p>
+
+      <div className="mt-8 pt-6 border-t border-[#E9E6EC] space-y-2 text-sm text-[#1A0B22]">
+        <p className="font-semibold text-[#8A00B8]">{tierLabel}</p>
+        <p className="font-semibold">{EVENT.title}</p>
+        <p className="text-[#6B5B75]">{CONTENT.welcome.subtitle}</p>
+      </div>
+    </div>
+  );
 
   return (
     <div className="min-h-[100dvh] bg-[#FBF8FD] text-[#1A0B22] px-5 sm:px-8 lg:px-12 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(3rem,env(safe-area-inset-bottom))] overflow-x-clip">
@@ -202,34 +241,13 @@ function WelcomeFormStep({ onBackToWelcome, onUnlock, shouldReduceMotion }) {
         </div>
       </header>
 
-      {/* Layout 2 kolom editorial langsung di atas kanvas */}
+      {/* Form tunggal: bagian atas 2 kolom + denah 300 kursi penuh di bawah */}
       <main className="max-w-5xl w-full mx-auto pt-10 sm:pt-14 pb-8">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
-          <div className="lg:col-span-5 lg:sticky lg:top-10">
-            <p className="text-xs sm:text-sm font-semibold tracking-[0.14em] text-[#9B793E] mb-2">
-              {CONTENT.churchName}
-            </p>
-            <h1
-              ref={formHeadingRef}
-              tabIndex={-1}
-              className="font-serif font-semibold text-3xl sm:text-4xl lg:text-[2.75rem] leading-[1.1] text-[#0A0010] tracking-tight text-balance focus:outline-none"
-            >
-              {CONTENT.welcome.formStepTitle}
-            </h1>
-            <p className="mt-4 text-base text-[#6B5B75] leading-relaxed">
-              {CONTENT.welcome.formStepSubtitle}
-            </p>
-
-            <div className="mt-8 pt-6 border-t border-[#E9E6EC] space-y-2 text-sm text-[#1A0B22]">
-              <p className="font-semibold">{EVENT.title}</p>
-              <p className="text-[#6B5B75]">{CONTENT.welcome.subtitle}</p>
-            </div>
-          </div>
-
-          <div className="lg:col-span-7">
-            <RsvpForm mode="gate" onSuccess={onUnlock} />
-          </div>
-        </div>
+        <RsvpForm
+          kategoriTamu={kategoriTamu}
+          leftColumn={leftColumn}
+          onSuccess={onUnlock}
+        />
       </main>
     </div>
   );

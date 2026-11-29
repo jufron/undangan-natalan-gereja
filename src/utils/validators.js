@@ -1,4 +1,5 @@
 import { CONTENT } from "../config/content";
+import { isSeatAllowedForTier } from "./seats";
 
 export const ALLOWED_SOURCES = CONTENT.rsvp.fields.sourceOptions;
 
@@ -29,7 +30,7 @@ export function validateIndonesianPhone(rawPhone) {
 }
 
 /**
- * Memvalidasi seluruh field form RSVP dan mengembalikan objek error per field.
+ * Memvalidasi seluruh field form RSVP termasuk kecocokan jumlah kursi dengan jumlah peserta.
  */
 export function validateRsvpForm(values, maxGuests = 3) {
   const errors = {};
@@ -75,6 +76,16 @@ export function validateRsvpForm(values, maxGuests = 3) {
     if (companionErrors.some(Boolean)) {
       errors.namaPendamping = companionErrors;
     }
+  }
+
+  const tier = values.kategoriTamu === "vip" ? "vip" : "reguler";
+  const selectedSeats = Array.isArray(values.kursiIds) ? values.kursiIds : [];
+  if (Number.isInteger(count) && selectedSeats.length !== count) {
+    errors.kursiIds = v.seatsCountMismatch.replace("{count}", String(count));
+  } else if (new Set(selectedSeats).size !== selectedSeats.length) {
+    errors.kursiIds = v.seatsDuplicate;
+  } else if (selectedSeats.some((seatId) => !isSeatAllowedForTier(seatId, tier))) {
+    errors.kursiIds = v.seatsInvalidTier;
   }
 
   return errors;

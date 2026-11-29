@@ -11,10 +11,12 @@ export const CONTENT = {
     intro:
       "Dengan penuh sukacita, kami mengundang Anda untuk merayakan Natal bersama. Silakan buka undangan dan lengkapi konfirmasi kehadiran Anda.",
     openButton: "Buka Undangan",
-    formStepTitle: "Konfirmasi Kehadiran",
+    formStepTitle: "Konfirmasi Kehadiran & Pilih Kursi",
     formStepSubtitle:
-      "Mohon isi data berikut satu kali saja untuk membuka undangan. Jika mengajak keluarga atau mendaftarkan orang lain yang turut hadir, tambahkan langsung pada jumlah peserta di form ini.",
+      "Mohon isi data berikut satu kali saja serta pilih nomor kursi Anda pada denah untuk membuka undangan.",
     backButton: "Kembali ke sambutan",
+    tierVipLabel: "Undangan VIP · Baris 1–2",
+    tierRegulerLabel: "Undangan Reguler · Baris 3–15",
   },
   hero: {
     label: "Undangan",
@@ -84,10 +86,27 @@ export const CONTENT = {
       companionPrefix: "Nama teman",
       companionPlaceholder: "Masukkan nama lengkap teman ke-",
     },
+    seats: {
+      sectionTitle: "Pilih Nomor Kursi Anda",
+      vipHelper:
+        "Anda membuka undangan kategori VIP. Silakan klik kursi pada Baris 1–2 (Sayap Kiri atau Sayap Kanan) sejumlah peserta Anda.",
+      regulerHelper:
+        "Anda membuka undangan kategori Reguler. Silakan klik kursi pada Baris 3–15 (Sayap Kiri atau Sayap Kanan) sejumlah peserta Anda.",
+      stageLabel: "PANGGUNG / ALTAR IBADAH",
+      leftWingLabel: "Sayap Kiri (150 Kursi)",
+      rightWingLabel: "Sayap Kanan (150 Kursi)",
+      aisleLabel: "Lorong Tengah",
+      mobilePanHint: "Geser ke samping pada baris kursi untuk memilih nomor 1–10.",
+      selectedEmpty: "Belum ada kursi dipilih.",
+      clearSelection: "Ulangi pilihan kursi",
+      loadingLabel: "Memuat ketersediaan 300 kursi...",
+      zoneFullMessage:
+        "Seluruh kursi pada zona ini sudah terisi penuh. Silakan hubungi panitia untuk bantuan penempatan.",
+    },
     submitLabel: "Kirim & Buka Undangan",
-    submittingLabel: "Mengirim...",
+    submittingLabel: "Menyimpan data & kursi...",
     successTemplate:
-      "Terima kasih, {nama}. Konfirmasi kehadiran Anda sudah kami terima. Sampai jumpa di Ibadah Perayaan Natal Bersama!",
+      "Terima kasih, {nama}. Konfirmasi kehadiran dan pilihan kursi Anda sudah kami terima. Sampai jumpa di Ibadah Perayaan Natal Bersama!",
     errorMessage:
       "Maaf, data belum terkirim. Periksa koneksi internet Anda lalu coba lagi.",
     validation: {
@@ -104,20 +123,24 @@ export const CONTENT = {
       guestCountRange:
         "Total peserta harus antara 1 hingga {max} orang (termasuk Anda). Jika lebih dari 3 orang, gunakan undangan baru.",
       companionRequired: "Nama teman ke-{index} wajib diisi.",
+      seatsCountMismatch: "Silakan pilih tepat {count} kursi pada denah sebelum mengirim.",
+      seatsDuplicate: "Nomor kursi yang dipilih tidak boleh sama.",
+      seatsInvalidTier: "Pilihan kursi tidak sesuai dengan kategori undangan Anda.",
     },
   },
   rsvpSummary: {
     kicker: "Konfirmasi Tercatat",
-    title: "Status Kehadiran Anda",
+    title: "Status Kehadiran & Kursi Anda",
     guestMetaTemplate: "Atas nama {nama} · {jumlah} peserta",
+    seatHeading: "Nomor Kursi Terdaftar",
     singleFormNote:
-      "Konfirmasi kehadiran Anda beserta seluruh peserta yang didaftarkan telah tersimpan.",
+      "Konfirmasi kehadiran beserta nomor kursi Anda telah tersimpan di database.",
   },
   panitia: {
     kicker: "Panel Panitia",
-    title: "Daftar Tamu Terkonfirmasi",
+    title: "Daftar Tamu & Pemantauan Kursi",
     subtitle:
-      "Pantau daftar jemaat dan tamu yang telah mengisi konfirmasi kehadiran secara langsung dari database.",
+      "Pantau daftar tamu, kategori VIP/Reguler, serta keterisian 300 kursi secara langsung dari database Firebase.",
     backToInvitation: "Kembali ke Undangan",
     signInTitle: "Masuk sebagai Panitia",
     signInDescription:
@@ -128,10 +151,16 @@ export const CONTENT = {
     refreshButton: "Muat Ulang",
     exportCsvButton: "Unduh CSV",
     retryButton: "Coba Lagi",
+    copyVipLink: "Salin Link Undangan VIP",
+    copyRegulerLink: "Salin Link Undangan Reguler",
+    linkCopiedLabel: "Tersalin",
     totalRegistrationsLabel: "Total Pendaftar",
     totalGuestsLabel: "Total Peserta Hadir",
-    searchPlaceholder: "Cari nama, nomor HP, alamat, atau pendamping...",
+    vipOccupancyLabel: "Kursi VIP Terisi",
+    regulerOccupancyLabel: "Kursi Reguler Terisi",
+    searchPlaceholder: "Cari nama, nomor HP, nomor kursi, atau teman...",
     allSourcesLabel: "Semua Sumber",
+    allTiersLabel: "Semua Kategori",
     emptyMessage: "Belum ada tamu yang mengisi konfirmasi kehadiran.",
     noMatchMessage: "Tidak ada data tamu yang sesuai dengan pencarian Anda.",
   },

@@ -11,6 +11,12 @@ import {
   writeBatch,
 } from "firebase/firestore";
 import { db, handleFirestoreError, OperationType } from "./firebase.ts";
+import {
+  formatSeatLabel,
+  GuestTier,
+  isSeatAllowedForTier,
+  parseSeatId,
+} from "../utils/seats.ts";
 
 const ALLOWED_SOURCES = new Set(["Teman", "Keluarga", "Gereja", "Media Sosial"]);
 const MAX_GUESTS = 3;
@@ -21,6 +27,19 @@ export class DuplicatePhoneError extends Error {
   ) {
     super(message);
     this.name = "DuplicatePhoneError";
+  }
+}
+
+export class SeatOccupiedError extends Error {
+  occupiedSeatIds: string[];
+
+  constructor(occupiedSeatIds: string[]) {
+    const labels = occupiedSeatIds.map((id) => formatSeatLabel(id)).join(", ");
+    super(
+      `Maaf, kursi ${labels} baru saja dipesan tamu lain. Silakan pilih kursi lain yang masih tersedia.`
+    );
+    this.name = "SeatOccupiedError";
+    this.occupiedSeatIds = occupiedSeatIds;
   }
 }
 
@@ -52,6 +71,8 @@ export interface SubmitRsvpPayload {
   sumberUndangan: string;
   jumlahPeserta: number;
   namaPendamping?: string[];
+  kategoriTamu: GuestTier;
+  kursiIds: string[];
   honeypot?: string;
 }
 
@@ -64,6 +85,9 @@ export interface RsvpRecord {
   sumberUndangan: string;
   jumlahPeserta: number;
   namaPendamping: string[];
+  kategoriTamu: GuestTier;
+  kursiIds: string[];
+  kursiLabels: string[];
   createdAt: string;
 }
 
@@ -77,6 +101,7 @@ function sanitizeAndValidatePayload(payload: SubmitRsvpPayload) {
   const alamat = String(payload.alamat || "").trim().slice(0, 500);
   const sumberUndangan = String(payload.sumberUndangan || "").trim();
   const rawCount = Number(payload.jumlahPeserta);
+
   if (!Number.isInteger(rawCount) || rawCount < 1 || rawCount > MAX_GUESTS) {
     throw new Error(
       `Total maksimal ${MAX_GUESTS} peserta per undangan (Anda + maks. 2 teman). Jika lebih dari 3 orang, silakan gunakan undangan baru.`
@@ -92,7 +117,9 @@ function sanitizeAndValidatePayload(payload: SubmitRsvpPayload) {
   }
   const nomorHpKanonik = normalizeIndonesianPhone(nomorHp);
   if (!/^\+62[0-9]{8,13}$/.test(nomorHpKanonik)) {
-    throw new Error("Gunakan format nomor HP Indonesia yang valid (08…, 62…, atau +62…).");
+    throw new Error(
+      "Gunakan format nomor HP Indonesia yang valid (08…, 62…, atau +62…)."
+    );
   }
   if (!alamat) {
     throw new Error("Alamat wajib diisi.");
@@ -110,10 +137,31 @@ function sanitizeAndValidatePayload(payload: SubmitRsvpPayload) {
   for (let i = 0; i < expectedCompanions; i += 1) {
     const comp = String(rawCompanions[i] || "").trim().slice(0, 120);
     if (!comp) {
-      throw new Error(`Nama pendamping ke-${i + 1} wajib diisi.`);
+      throw new Error(`Nama teman ke-${i + 1} wajib diisi.`);
     }
     namaPendamping.push(comp);
   }
+
+  const kategoriTamu: GuestTier =
+    payload.kategoriTamu === "vip" ? "vip" : "reguler";
+  const rawSeats = Array.isArray(payload.kursiIds) ? payload.kursiIds : [];
+  const kursiIds = rawSeats.map((s) => String(s || "").trim().toUpperCase());
+
+  if (kursiIds.length !== jumlahPeserta) {
+    throw new Error(`Silakan pilih tepat ${jumlahPeserta} kursi pada denah.`);
+  }
+  if (new Set(kursiIds).size !== kursiIds.length) {
+    throw new Error("Pilihan kursi tidak boleh sama.");
+  }
+  for (const seatId of kursiIds) {
+    if (!isSeatAllowedForTier(seatId, kategoriTamu)) {
+      throw new Error(
+        `Kursi ${seatId} tidak sesuai dengan zona undangan ${kategoriTamu.toUpperCase()}.`
+      );
+    }
+  }
+
+  const kursiLabels = kursiIds.map((id) => formatSeatLabel(id).slice(0, 60));
 
   return {
     namaLengkap,
@@ -123,6 +171,9 @@ function sanitizeAndValidatePayload(payload: SubmitRsvpPayload) {
     sumberUndangan,
     jumlahPeserta,
     namaPendamping,
+    kategoriTamu,
+    kursiIds,
+    kursiLabels,
   };
 }
 
@@ -135,7 +186,6 @@ export async function submitRsvpToFirestore(payload: SubmitRsvpPayload) {
   const phoneLockRef = doc(db, "rsvp_phones", phoneHash);
   const rsvpRef = doc(db, "rsvps", phoneHash);
 
-  // Cek terlebih dahulu apakah nomor HP sudah terdaftar di indeks non-PII
   let existingLockSnap;
   try {
     existingLockSnap = await getDoc(phoneLockRef);
@@ -147,10 +197,45 @@ export async function submitRsvpToFirestore(payload: SubmitRsvpPayload) {
     throw new DuplicatePhoneError();
   }
 
+  // Cek seluruh kursi terpilih sebelum menulis batch
+  const seatRefs = sanitized.kursiIds.map((seatId) => ({
+    seatId,
+    ref: doc(db, "seats", seatId),
+    parsed: parseSeatId(seatId)!,
+  }));
+
+  const occupiedBeforeCommit: string[] = [];
+  for (const item of seatRefs) {
+    try {
+      const seatSnap = await getDoc(item.ref);
+      if (seatSnap.exists()) {
+        occupiedBeforeCommit.push(item.seatId);
+      }
+    } catch (error) {
+      handleFirestoreError(error, OperationType.GET, `seats/${item.seatId}`);
+    }
+  }
+
+  if (occupiedBeforeCommit.length > 0) {
+    throw new SeatOccupiedError(occupiedBeforeCommit);
+  }
+
   const batch = writeBatch(db);
   batch.set(phoneLockRef, {
     createdAt: serverTimestamp(),
   });
+
+  for (const item of seatRefs) {
+    batch.set(item.ref, {
+      tier: item.parsed.tier,
+      side: item.parsed.side,
+      row: item.parsed.row,
+      col: item.parsed.col,
+      phoneHash,
+      createdAt: serverTimestamp(),
+    });
+  }
+
   batch.set(rsvpRef, {
     ...sanitized,
     phoneHash,
@@ -160,14 +245,27 @@ export async function submitRsvpToFirestore(payload: SubmitRsvpPayload) {
   try {
     await batch.commit();
   } catch (error) {
-    // Antisipasi race condition jika dua pengiriman terjadi di milidetik yang sama
+    // Antisipasi race condition nomor HP atau kursi yang dipesan di milidetik bersamaan
     try {
-      const recheckSnap = await getDoc(phoneLockRef);
-      if (recheckSnap.exists()) {
+      const recheckPhone = await getDoc(phoneLockRef);
+      if (recheckPhone.exists()) {
         throw new DuplicatePhoneError();
       }
+      const newlyOccupied: string[] = [];
+      for (const item of seatRefs) {
+        const seatSnap = await getDoc(item.ref);
+        if (seatSnap.exists()) {
+          newlyOccupied.push(item.seatId);
+        }
+      }
+      if (newlyOccupied.length > 0) {
+        throw new SeatOccupiedError(newlyOccupied);
+      }
     } catch (recheckError) {
-      if (recheckError instanceof DuplicatePhoneError) {
+      if (
+        recheckError instanceof DuplicatePhoneError ||
+        recheckError instanceof SeatOccupiedError
+      ) {
         throw recheckError;
       }
     }
@@ -178,6 +276,33 @@ export async function submitRsvpToFirestore(payload: SubmitRsvpPayload) {
     id: phoneHash,
     ...sanitized,
   };
+}
+
+export function subscribeOccupiedSeats(
+  onData: (occupiedMap: Map<string, { tier: GuestTier }>) => void,
+  onError: (err: unknown) => void
+) {
+  const seatsCollection = collection(db, "seats");
+  return onSnapshot(
+    seatsCollection,
+    (snapshot) => {
+      const occupied = new Map<string, { tier: GuestTier }>();
+      for (const docSnap of snapshot.docs) {
+        const data = docSnap.data();
+        occupied.set(docSnap.id, {
+          tier: data.tier === "vip" ? "vip" : "reguler",
+        });
+      }
+      onData(occupied);
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.LIST, "seats");
+      } catch (wrappedError) {
+        onError(wrappedError);
+      }
+    }
+  );
 }
 
 function mapSnapshotToRecord(
@@ -199,6 +324,14 @@ function mapSnapshotToRecord(
     createdAtIso = rawCreatedAt;
   }
 
+  const kategoriTamu: GuestTier = data.kategoriTamu === "vip" ? "vip" : "reguler";
+  const kursiIds = Array.isArray(data.kursiIds)
+    ? data.kursiIds.map((s) => String(s))
+    : [];
+  const kursiLabels = Array.isArray(data.kursiLabels)
+    ? data.kursiLabels.map((s) => String(s))
+    : kursiIds.map((s) => formatSeatLabel(s));
+
   return {
     id,
     namaLengkap: String(data.namaLengkap || ""),
@@ -210,6 +343,9 @@ function mapSnapshotToRecord(
     namaPendamping: Array.isArray(data.namaPendamping)
       ? data.namaPendamping.map((n) => String(n))
       : [],
+    kategoriTamu,
+    kursiIds,
+    kursiLabels,
     createdAt: createdAtIso,
   };
 }
@@ -220,6 +356,9 @@ export function buildRsvpSummary(rows: RsvpRecord[]) {
     (sum, row) => sum + (Number(row.jumlahPeserta) || 1),
     0
   );
+
+  let vipSeatsCount = 0;
+  let regulerSeatsCount = 0;
 
   const bySource: Record<string, number> = {
     Teman: 0,
@@ -232,11 +371,19 @@ export function buildRsvpSummary(rows: RsvpRecord[]) {
     if (row.sumberUndangan in bySource) {
       bySource[row.sumberUndangan] += Number(row.jumlahPeserta) || 1;
     }
+    const seatCount = row.kursiIds.length > 0 ? row.kursiIds.length : Number(row.jumlahPeserta) || 1;
+    if (row.kategoriTamu === "vip") {
+      vipSeatsCount += seatCount;
+    } else {
+      regulerSeatsCount += seatCount;
+    }
   }
 
   return {
     totalSubmissions,
     totalGuests,
+    vipSeatsCount,
+    regulerSeatsCount,
     bySource,
   };
 }

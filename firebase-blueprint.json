@@ -2,7 +2,7 @@
   "entities": {
     "Rsvp": {
       "title": "Rsvp",
-      "description": "Data konfirmasi kehadiran tamu Ibadah Perayaan Natal Bersama 2026.",
+      "description": "Data konfirmasi kehadiran tamu Ibadah Perayaan Natal Bersama 2026 beserta kategori dan nomor kursi.",
       "type": "object",
       "properties": {
         "namaLengkap": {
@@ -51,6 +51,19 @@
           "type": "array",
           "description": "Daftar nama teman yang dibawa (maksimal 2 orang: Teman 1 dan Teman 2)."
         },
+        "kategoriTamu": {
+          "type": "string",
+          "description": "Kategori undangan tamu (vip untuk Baris 1-2 atau reguler untuk Baris 3-15).",
+          "enum": ["vip", "reguler"]
+        },
+        "kursiIds": {
+          "type": "array",
+          "description": "Daftar ID kanonik kursi yang dipilih sesuai jumlahPeserta (1-3 kursi unik)."
+        },
+        "kursiLabels": {
+          "type": "array",
+          "description": "Label kursi ramah baca sesuai jumlahPeserta."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time",
@@ -66,6 +79,9 @@
         "sumberUndangan",
         "jumlahPeserta",
         "namaPendamping",
+        "kategoriTamu",
+        "kursiIds",
+        "kursiLabels",
         "createdAt"
       ]
     },
@@ -81,6 +97,44 @@
         }
       },
       "required": ["createdAt"]
+    },
+    "SeatLock": {
+      "title": "SeatLock",
+      "description": "Penanda keterisian kursi non-PII (300 kursi: 150 kiri + 150 kanan, VIP baris 1-2, Reguler baris 3-15) untuk mencegah bentrok kursi secara atomik.",
+      "type": "object",
+      "properties": {
+        "tier": {
+          "type": "string",
+          "description": "Zona kursi: vip (Baris 1-2) atau reguler (Baris 3-15).",
+          "enum": ["vip", "reguler"]
+        },
+        "side": {
+          "type": "string",
+          "description": "Sayap auditorium: kiri atau kanan.",
+          "enum": ["kiri", "kanan"]
+        },
+        "row": {
+          "type": "integer",
+          "description": "Nomor baris kursi (1 hingga 15)."
+        },
+        "col": {
+          "type": "integer",
+          "description": "Nomor kolom kursi dalam satu baris (1 hingga 10)."
+        },
+        "phoneHash": {
+          "type": "string",
+          "description": "Hash SHA-256 nomor HP pendaftar untuk penautan atomik ke dokumen RSVP.",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pencatatan kursi di server Firestore."
+        }
+      },
+      "required": ["tier", "side", "row", "col", "phoneHash", "createdAt"]
     }
   },
   "firestore": {
@@ -88,13 +142,19 @@
       "schema": {
         "$ref": "#/entities/Rsvp"
       },
-      "description": "Menyimpan data RSVP lengkap tamu. Hanya dapat dibuat satu kali per nomor HP unik dan hanya dapat dibaca oleh akun panitia terverifikasi."
+      "description": "Menyimpan data RSVP lengkap tamu beserta kursi terpilih. Hanya dapat dibuat satu kali per nomor HP unik dan hanya dapat dibaca oleh akun panitia terverifikasi."
     },
     "/rsvp_phones/{phoneHash}": {
       "schema": {
         "$ref": "#/entities/RsvpPhoneLock"
       },
       "description": "Koleksi indeks tanpa PII untuk pengecekan dan penguncian keunikan nomor HP secara atomik."
+    },
+    "/seats/{seatId}": {
+      "schema": {
+        "$ref": "#/entities/SeatLock"
+      },
+      "description": "Koleksi status keterisian 300 kursi tanpa PII (ID: KIRI-01-01 s.d. KANAN-15-10) untuk tampilan ketersediaan real-time dan penguncian anti-bentrok."
     }
   }
 }

@@ -3,13 +3,16 @@ import { CONTENT } from "../config/content";
 import Reveal from "./Reveal";
 
 /**
- * Menampilkan ringkasan konfirmasi kehadiran secara editorial (read-only),
- * tanpa form tambahan di halaman utama karena seluruh pendaftaran peserta
- * sudah disatukan pada form pembuka saat welcome.
+ * Menampilkan ringkasan konfirmasi kehadiran dan nomor kursi terdaftar
+ * secara editorial (read-only) pada halaman utama undangan.
  */
 export default function RsvpSummarySection({ session }) {
   const guestName = session?.namaLengkap || "";
   const guestCount = session?.jumlahPeserta || 1;
+  const kategoriLabel = session?.kategoriTamu === "vip" ? "Tamu VIP" : "Tamu Reguler";
+  const seatLabels = Array.isArray(session?.kursiLabels)
+    ? session.kursiLabels
+    : [];
 
   return (
     <section
@@ -45,9 +48,21 @@ export default function RsvpSummarySection({ session }) {
                   <span>
                     {CONTENT.rsvpSummary.guestMetaTemplate
                       .replace("{nama}", guestName)
-                      .replace("{jumlah}", String(guestCount))}
+                      .replace("{jumlah}", String(guestCount))}{" "}
+                    · {kategoriLabel}
                   </span>
                 </div>
+
+                {seatLabels.length > 0 && (
+                  <div className="pt-2 space-y-1">
+                    <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#9B793E]">
+                      {CONTENT.rsvpSummary.seatHeading}
+                    </p>
+                    <p className="text-base font-semibold text-[#0A0010] tabular-nums">
+                      {seatLabels.join(" · ")}
+                    </p>
+                  </div>
+                )}
 
                 <p className="text-base sm:text-lg font-medium text-[#1A0B22] leading-relaxed">
                   {CONTENT.rsvp.successTemplate.replace("{nama}", guestName)}
