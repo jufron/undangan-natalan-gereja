@@ -60,7 +60,13 @@ export default function App() {
       }
 
       const localSession = loadGuestSession();
-      if (localSession?.unlocked && localSession.uid === currentUser.uid) {
+      if (
+        localSession?.unlocked &&
+        localSession.uid === currentUser.uid &&
+        Array.isArray(localSession.kursiIds) &&
+        localSession.kursiIds.length > 0 &&
+        Boolean(localSession.nomorHp)
+      ) {
         setCheckingRsvp(false);
         return;
       }
@@ -76,10 +82,15 @@ export default function App() {
             uid: currentUser.uid,
             googleEmail: existingRecord.googleEmail || currentUser.email || "",
             namaLengkap: existingRecord.namaLengkap,
+            nomorHp: existingRecord.nomorHp,
+            alamat: existingRecord.alamat,
             jumlahPeserta: existingRecord.jumlahPeserta,
+            namaPendamping: existingRecord.namaPendamping,
             kategoriTamu: existingRecord.kategoriTamu,
+            kursiIds: existingRecord.kursiIds,
             kursiLabels: existingRecord.kursiLabels,
             restoredFromAccount: true,
+            submittedAt: existingRecord.createdAt,
           });
           setSession(restored);
           setStage("unlocked");
@@ -123,10 +134,15 @@ export default function App() {
       uid: payload.uid || authUser?.uid || "",
       googleEmail: payload.googleEmail || authUser?.email || "",
       namaLengkap: payload.namaLengkap,
+      nomorHp: payload.nomorHp || "",
+      alamat: payload.alamat || "",
       jumlahPeserta: payload.jumlahPeserta,
+      namaPendamping: payload.namaPendamping || [],
       kategoriTamu: payload.kategoriTamu,
+      kursiIds: payload.kursiIds || [],
       kursiLabels: payload.kursiLabels,
       restoredFromAccount: Boolean(payload.restoredFromAccount),
+      submittedAt: payload.createdAt || "",
     });
     setSession(saved);
     setStage("unlocked");

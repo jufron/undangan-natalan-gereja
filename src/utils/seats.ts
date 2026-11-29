@@ -59,12 +59,18 @@ export function parseSeatId(seatId: string): {
   };
 }
 
+export function formatShortSeatCode(seatId: string): string {
+  const parsed = parseSeatId(seatId);
+  if (!parsed) return seatId;
+  return `B${parsed.row}·${String(parsed.col).padStart(2, "0")}`;
+}
+
 export function formatSeatLabel(seatId: string): string {
   const parsed = parseSeatId(seatId);
   if (!parsed) return seatId;
-  const sideLabel = parsed.side === "kiri" ? "Kiri" : "Kanan";
-  const tierSuffix = parsed.tier === "vip" ? " (VIP)" : "";
-  return `${sideLabel} · Baris ${parsed.row} No. ${parsed.col}${tierSuffix}`;
+  const sideLabel = parsed.side === "kiri" ? "Sayap Kiri" : "Sayap Kanan";
+  const tierSuffix = parsed.tier === "vip" ? " (VIP)" : " (Reguler)";
+  return `${sideLabel} · Baris ${parsed.row} · Kursi ${parsed.col}${tierSuffix}`;
 }
 
 export function isSeatAllowedForTier(seatId: string, tier: GuestTier): boolean {
@@ -80,4 +86,18 @@ export function buildInvitationLink(tier: GuestTier): string {
     url.searchParams.set("kategori", "vip");
   }
   return url.toString();
+}
+
+export function buildRegistrationCode(uid: string, namaLengkap = ""): string {
+  const cleanedUid = String(uid || "")
+    .replace(/[^a-zA-Z0-9]/g, "")
+    .toUpperCase();
+  if (cleanedUid.length >= 6) {
+    return `NTL26-${cleanedUid.slice(0, 6)}`;
+  }
+  const cleanedName = String(namaLengkap || "")
+    .replace(/[^a-zA-Z0-9]/g, "")
+    .toUpperCase()
+    .padEnd(6, "X");
+  return `NTL26-${cleanedName.slice(0, 6)}`;
 }

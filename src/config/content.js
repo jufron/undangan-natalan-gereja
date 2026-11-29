@@ -99,14 +99,14 @@ export const CONTENT = {
     seats: {
       sectionTitle: "Pilih Nomor Kursi Anda",
       vipHelper:
-        "Anda membuka undangan kategori VIP. Silakan klik kursi pada Baris 1–2 (Sayap Kiri atau Sayap Kanan) sejumlah peserta Anda.",
+        "Anda membuka undangan kategori VIP. Denah di bawah menampilkan khusus Baris 1–2 (Sayap Kiri & Sayap Kanan). Pilih kursi sejumlah peserta Anda.",
       regulerHelper:
-        "Anda membuka undangan kategori Reguler. Silakan klik kursi pada Baris 3–15 (Sayap Kiri atau Sayap Kanan) sejumlah peserta Anda.",
+        "Anda membuka undangan kategori Reguler. Baris 1–2 di depan khusus VIP, silakan pilih kursi pada Baris 3–15 (Sayap Kiri atau Sayap Kanan) sejumlah peserta Anda.",
       stageLabel: "PANGGUNG / ALTAR IBADAH",
-      leftWingLabel: "Sayap Kiri (150 Kursi)",
-      rightWingLabel: "Sayap Kanan (150 Kursi)",
-      aisleLabel: "Lorong Tengah",
-      mobilePanHint: "Geser ke samping pada baris kursi untuk memilih nomor 1–10.",
+      vipZoneOrientation: "Baris 1–2 di depan panggung merupakan Zona VIP (khusus undangan VIP)",
+      regulerBehindOrientation: "Baris 3–15 di belakang zona ini merupakan Zona Reguler",
+      leftWingLabel: "Sayap Kiri",
+      rightWingLabel: "Sayap Kanan",
       selectedEmpty: "Belum ada kursi dipilih.",
       clearSelection: "Ulangi pilihan kursi",
       loadingLabel: "Memuat ketersediaan 300 kursi...",
@@ -140,15 +140,27 @@ export const CONTENT = {
   },
   rsvpSummary: {
     kicker: "Konfirmasi Tercatat",
-    title: "Status Kehadiran & Kursi Anda",
+    title: "Status Kehadiran, Kursi & E-Tiket Anda",
     guestMetaTemplate: "Atas nama {nama} · {jumlah} peserta",
-    seatHeading: "Nomor Kursi Terdaftar",
+    seatHeading: "Posisi Kursi Terdaftar",
     accountLabel: "Terdaftar dengan akun Google",
     restoredNotice:
       "Data undangan dan nomor kursi Anda dipulihkan otomatis dari akun Google.",
     signOutButton: "Keluar Akun Google",
     singleFormNote:
       "Konfirmasi kehadiran beserta nomor kursi Anda telah tersimpan di database.",
+    registrationNoticeTitle: "Wajib Dibawa Saat Registrasi Acara",
+    registrationNoticeBody:
+      "Mohon simpan kartu e-tiket & QR Code di bawah ini ke handphone Anda, lalu bawakan dan tunjukkan kepada petugas saat registrasi ulang di lokasi acara.",
+    ticketHeading: "Kartu E-Tiket Undangan Digital",
+    ticketCodeLabel: "Kode Registrasi",
+    downloadPassButton: "Unduh Kartu E-Tiket (PNG)",
+    downloadQrOnlyButton: "Unduh QR Saja (PNG)",
+    downloadingLabel: "Menyiapkan gambar PNG...",
+    downloadSuccessMessage:
+      "Kartu e-tiket berhasil diunduh. Cek folder Unduhan atau Galeri di handphone Anda.",
+    qrScanHint:
+      "Pindai QR Code ini di meja registrasi untuk menampilkan nama lengkap, peserta, kategori, dan posisi kursi Anda.",
   },
   panitia: {
     kicker: "Panel Panitia",
