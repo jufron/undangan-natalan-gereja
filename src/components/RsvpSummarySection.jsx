@@ -8,6 +8,7 @@ import {
   generateTicketQrDataUrl,
   getTicketRegistrationCode,
   getTicketSeatLabels,
+  getTicketShortUid,
   renderTicketCardPngDataUrl,
   triggerPngDownload,
 } from "../utils/ticketGenerator";
@@ -48,6 +49,7 @@ export default function RsvpSummarySection({ session, onSignOut }) {
   const seatLabels = getTicketSeatLabels(session || {});
   const companionsSummary = formatCompanionsSummary(session || { jumlahPeserta: guestCount });
   const registrationCode = getTicketRegistrationCode(session || { namaLengkap: guestName });
+  const shortUid = getTicketShortUid(session || { namaLengkap: guestName });
 
   const [qrDataUrl, setQrDataUrl] = useState("");
   const [downloadingType, setDownloadingType] = useState("");
@@ -225,6 +227,16 @@ export default function RsvpSummarySection({ session, onSignOut }) {
                   </div>
                 )}
               </div>
+
+              <div className="space-y-1 pt-0.5">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#6B5B75]">
+                  Kode Manual (UID)
+                </p>
+                <p className="font-mono text-2xl sm:text-[26px] font-bold tracking-[0.22em] text-[#0A0010] tabular-nums select-all">
+                  {shortUid}
+                </p>
+              </div>
+
               <p className="text-xs text-[#6B5B75] max-w-xs leading-relaxed">
                 {CONTENT.rsvpSummary.qrScanHint}
               </p>

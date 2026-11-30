@@ -251,6 +251,7 @@ export async function renderTicketCardPngDataUrl(
 
   const seats = getTicketSeatLabels(session);
   const code = getTicketRegistrationCode(session);
+  const shortUid = getTicketShortUid(session);
   const isVip = session.kategoriTamu === "vip";
   const tierDisplay = isVip ? "VIP" : "Reguler";
   const guestCount = Number(session.jumlahPeserta) || 1;
@@ -345,7 +346,7 @@ export async function renderTicketCardPngDataUrl(
   }
 
   const headerHeight = 250;
-  const qrSectionHeight = 52 + 400 + 84 + 32 + 42;
+  const qrSectionHeight = 52 + 448 + 38 + 44 + 42 + 30 + 42;
   const noticeHeight = 180;
   const totalHeight =
     headerHeight + qrSectionHeight + detailsHeight + 16 + noticeHeight + 64;
@@ -410,19 +411,30 @@ export async function renderTicketCardPngDataUrl(
 
   ctx.drawImage(qrImg, qrBoxX, cursorY + 24, qrBoxSize, qrBoxSize);
 
-  cursorY += qrBoxSize + 84;
+  // Tampilkan kode UID 6 digit tepat di bawah QR Code untuk input manual saat kendala kamera
+  cursorY += qrBoxSize + 48 + 38;
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#6B5B75";
+  ctx.font = "600 18px sans-serif";
+  ctx.fillText("KODE MANUAL (UID)", width / 2, cursorY);
+
+  cursorY += 44;
+  ctx.fillStyle = "#0A0010";
+  ctx.font = "700 38px monospace";
+  ctx.fillText(shortUid.split("").join(" "), width / 2, cursorY);
+
+  cursorY += 42;
   ctx.fillStyle = "#6B5B75";
   ctx.font = "500 22px sans-serif";
-  ctx.textAlign = "center";
   ctx.fillText(
-    "Pindai QR Code di meja registrasi untuk verifikasi data & kursi",
+    "Pindai QR Code atau input kode di atas di meja registrasi",
     width / 2,
     cursorY
   );
   ctx.textAlign = "left";
 
   // Garis pemisah tipis sebelum rincian
-  cursorY += 32;
+  cursorY += 30;
   ctx.fillStyle = "#E9E6EC";
   ctx.fillRect(paddingX, cursorY, contentWidth, 2);
   cursorY += 42;
