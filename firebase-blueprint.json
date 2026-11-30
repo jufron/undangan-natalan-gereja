@@ -22,7 +22,15 @@
           "type": "string",
           "description": "Nama lengkap pendaftar utama.",
           "minLength": 3,
-          "maxLength": 120
+          "maxLength": 120,
+          "pattern": "^[A-Za-z'., -]+$"
+        },
+        "nameHash": {
+          "type": "string",
+          "description": "Hash SHA-256 hex dari namaLengkap kanonik untuk mencegah pendaftaran nama ganda.",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
         },
         "nomorHp": {
           "type": "string",
@@ -35,8 +43,8 @@
           "type": "string",
           "description": "Nomor HP terstandarisasi dalam format +62.",
           "minLength": 11,
-          "maxLength": 16,
-          "pattern": "^\\+62[0-9]{8,13}$"
+          "maxLength": 17,
+          "pattern": "^\\+628[1-9][0-9]{6,12}$"
         },
         "phoneHash": {
           "type": "string",
@@ -48,8 +56,15 @@
         "alamat": {
           "type": "string",
           "description": "Alamat tempat tinggal tamu.",
-          "minLength": 1,
+          "minLength": 10,
           "maxLength": 500
+        },
+        "addressHash": {
+          "type": "string",
+          "description": "Hash SHA-256 hex dari alamat kanonik untuk mencegah pendaftaran alamat ganda.",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
         },
         "sumberUndangan": {
           "type": "string",
@@ -63,6 +78,10 @@
         "namaPendamping": {
           "type": "array",
           "description": "Daftar nama teman yang dibawa (maksimal 2 orang: Teman 1 dan Teman 2)."
+        },
+        "companionHashes": {
+          "type": "array",
+          "description": "Daftar hash SHA-256 nama teman kanonik untuk mencegah nama teman ganda."
         },
         "kategoriTamu": {
           "type": "string",
@@ -87,13 +106,16 @@
         "uid",
         "googleEmail",
         "namaLengkap",
+        "nameHash",
         "nomorHp",
         "nomorHpKanonik",
         "phoneHash",
         "alamat",
+        "addressHash",
         "sumberUndangan",
         "jumlahPeserta",
         "namaPendamping",
+        "companionHashes",
         "kategoriTamu",
         "kursiIds",
         "kursiLabels",
@@ -116,6 +138,46 @@
           "type": "string",
           "format": "date-time",
           "description": "Waktu pencatatan kunci unik di server Firestore."
+        }
+      },
+      "required": ["uid", "createdAt"]
+    },
+    "RsvpNameLock": {
+      "title": "RsvpNameLock",
+      "description": "Penanda unik non-PII berbasis hash SHA-256 untuk nama pendaftar maupun nama teman guna mencegah pendobelan nama.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "UID akun Google pendaftar.",
+          "minLength": 10,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pencatatan kunci nama di server Firestore."
+        }
+      },
+      "required": ["uid", "createdAt"]
+    },
+    "RsvpAddressLock": {
+      "title": "RsvpAddressLock",
+      "description": "Penanda unik non-PII berbasis hash SHA-256 untuk alamat guna mencegah pendobelan alamat.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "UID akun Google pendaftar.",
+          "minLength": 10,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pencatatan kunci alamat di server Firestore."
         }
       },
       "required": ["uid", "createdAt"]
@@ -178,6 +240,18 @@
         "$ref": "#/entities/RsvpPhoneLock"
       },
       "description": "Koleksi indeks tanpa PII untuk pengecekan dan penguncian keunikan nomor HP secara atomik."
+    },
+    "/rsvp_names/{nameHash}": {
+      "schema": {
+        "$ref": "#/entities/RsvpNameLock"
+      },
+      "description": "Koleksi indeks tanpa PII untuk penguncian keunikan nama pendaftar dan nama teman secara atomik."
+    },
+    "/rsvp_addresses/{addressHash}": {
+      "schema": {
+        "$ref": "#/entities/RsvpAddressLock"
+      },
+      "description": "Koleksi indeks tanpa PII untuk penguncian keunikan alamat tempat tinggal secara atomik."
     },
     "/seats/{seatId}": {
       "schema": {

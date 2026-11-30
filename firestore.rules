@@ -37,6 +37,14 @@ service cloud.firestore {
         && id.matches('^[a-f0-9]{64}$');
     }
 
+    function isValidPersonName(name) {
+      return name is string
+        && name.size() >= 3
+        && name.size() <= 120
+        && name.matches('^[A-Za-z\'., -]+$')
+        && name.matches('.*[A-Za-z].*[A-Za-z].*');
+    }
+
     function isValidSeatId(seatId) {
       return seatId is string
         && seatId.size() >= 10
@@ -49,7 +57,7 @@ service cloud.firestore {
         || (tier == 'reguler' && seatId.matches('^(KIRI|KANAN)-(0[3-9]|1[0-5])-(0[1-9]|10)$'));
     }
 
-    function isValidPhoneLock(data) {
+    function isValidHashLock(data) {
       return data.keys().hasAll(['uid', 'createdAt'])
         && data.keys().hasOnly(['uid', 'createdAt'])
         && isValidUid(data.uid)
@@ -84,13 +92,16 @@ service cloud.firestore {
           'uid',
           'googleEmail',
           'namaLengkap',
+          'nameHash',
           'nomorHp',
           'nomorHpKanonik',
           'phoneHash',
           'alamat',
+          'addressHash',
           'sumberUndangan',
           'jumlahPeserta',
           'namaPendamping',
+          'companionHashes',
           'kategoriTamu',
           'kursiIds',
           'kursiLabels',
@@ -100,13 +111,16 @@ service cloud.firestore {
           'uid',
           'googleEmail',
           'namaLengkap',
+          'nameHash',
           'nomorHp',
           'nomorHpKanonik',
           'phoneHash',
           'alamat',
+          'addressHash',
           'sumberUndangan',
           'jumlahPeserta',
           'namaPendamping',
+          'companionHashes',
           'kategoriTamu',
           'kursiIds',
           'kursiLabels',
@@ -119,21 +133,22 @@ service cloud.firestore {
         && data.googleEmail.size() >= 3
         && data.googleEmail.size() <= 254
         && data.googleEmail == request.auth.token.email
-        && data.namaLengkap is string
-        && data.namaLengkap.size() >= 3
-        && data.namaLengkap.size() <= 120
+        && isValidPersonName(data.namaLengkap)
+        && isValidHashId(data.nameHash)
         && data.nomorHp is string
         && data.nomorHp.size() >= 9
         && data.nomorHp.size() <= 16
         && data.nomorHp.matches('^\\+?[0-9]+$')
         && data.nomorHpKanonik is string
         && data.nomorHpKanonik.size() >= 11
-        && data.nomorHpKanonik.size() <= 16
-        && data.nomorHpKanonik.matches('^\\+62[0-9]{8,13}$')
+        && data.nomorHpKanonik.size() <= 17
+        && data.nomorHpKanonik.matches('^\\+628[1-9][0-9]{6,12}$')
         && isValidHashId(data.phoneHash)
         && data.alamat is string
-        && data.alamat.size() >= 1
+        && data.alamat.size() >= 10
         && data.alamat.size() <= 500
+        && data.alamat.matches('.*[A-Za-z].*[A-Za-z].*[A-Za-z].*')
+        && isValidHashId(data.addressHash)
         && data.sumberUndangan is string
         && data.sumberUndangan in ['Teman', 'Keluarga', 'Gereja', 'Media Sosial']
         && data.jumlahPeserta is int
@@ -142,15 +157,21 @@ service cloud.firestore {
         && data.namaPendamping is list
         && data.namaPendamping.size() == data.jumlahPeserta - 1
         && data.namaPendamping.size() <= 2
+        && data.companionHashes is list
+        && data.companionHashes.size() == data.namaPendamping.size()
+        && data.companionHashes.size() <= 2
         && (data.namaPendamping.size() < 1 || (
-          data.namaPendamping[0] is string
-          && data.namaPendamping[0].size() >= 1
-          && data.namaPendamping[0].size() <= 120
+          isValidPersonName(data.namaPendamping[0])
+          && isValidHashId(data.companionHashes[0])
+          && data.companionHashes[0] != data.nameHash
+          && existsAfter(/databases/$(database)/documents/rsvp_names/$(data.companionHashes[0]))
         ))
         && (data.namaPendamping.size() < 2 || (
-          data.namaPendamping[1] is string
-          && data.namaPendamping[1].size() >= 1
-          && data.namaPendamping[1].size() <= 120
+          isValidPersonName(data.namaPendamping[1])
+          && isValidHashId(data.companionHashes[1])
+          && data.companionHashes[1] != data.nameHash
+          && data.companionHashes[0] != data.companionHashes[1]
+          && existsAfter(/databases/$(database)/documents/rsvp_names/$(data.companionHashes[1]))
         ))
         && data.kategoriTamu is string
         && data.kategoriTamu in ['vip', 'reguler']
@@ -196,14 +217,43 @@ service cloud.firestore {
         && data.createdAt == request.time;
     }
 
+    function nameMatchesRsvp(rsvpData, nameHash) {
+      return rsvpData.nameHash == nameHash
+        || nameHash in rsvpData.companionHashes;
+    }
+
+    function seatMatchesRsvp(rsvpData, seatId, phoneHash) {
+      return rsvpData.phoneHash == phoneHash
+        && seatId in rsvpData.kursiIds;
+    }
+
     match /rsvp_phones/{phoneHash} {
       allow get: if isVerifiedUser() && isValidHashId(phoneHash);
       allow list: if false;
       allow create: if isVerifiedUser()
         && isValidHashId(phoneHash)
-        && isValidPhoneLock(incoming())
-        && existsAfter(/databases/$(database)/documents/rsvps/$(request.auth.uid))
+        && isValidHashLock(incoming())
         && getAfter(/databases/$(database)/documents/rsvps/$(request.auth.uid)).data.phoneHash == phoneHash;
+      allow update, delete: if false;
+    }
+
+    match /rsvp_names/{nameHash} {
+      allow get: if isVerifiedUser() && isValidHashId(nameHash);
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && isValidHashId(nameHash)
+        && isValidHashLock(incoming())
+        && nameMatchesRsvp(getAfter(/databases/$(database)/documents/rsvps/$(request.auth.uid)).data, nameHash);
+      allow update, delete: if false;
+    }
+
+    match /rsvp_addresses/{addressHash} {
+      allow get: if isVerifiedUser() && isValidHashId(addressHash);
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && isValidHashId(addressHash)
+        && isValidHashLock(incoming())
+        && getAfter(/databases/$(database)/documents/rsvps/$(request.auth.uid)).data.addressHash == addressHash;
       allow update, delete: if false;
     }
 
@@ -212,8 +262,7 @@ service cloud.firestore {
       allow create: if isVerifiedUser()
         && isValidSeatId(seatId)
         && isValidSeatLock(incoming(), seatId)
-        && existsAfter(/databases/$(database)/documents/rsvps/$(request.auth.uid))
-        && getAfter(/databases/$(database)/documents/rsvps/$(request.auth.uid)).data.phoneHash == incoming().phoneHash;
+        && seatMatchesRsvp(getAfter(/databases/$(database)/documents/rsvps/$(request.auth.uid)).data, seatId, incoming().phoneHash);
       allow update, delete: if false;
     }
 
@@ -224,7 +273,9 @@ service cloud.firestore {
         && isValidUid(rsvpId)
         && rsvpId == request.auth.uid
         && isValidRsvp(incoming(), rsvpId)
-        && existsAfter(/databases/$(database)/documents/rsvp_phones/$(incoming().phoneHash));
+        && existsAfter(/databases/$(database)/documents/rsvp_phones/$(incoming().phoneHash))
+        && existsAfter(/databases/$(database)/documents/rsvp_names/$(incoming().nameHash))
+        && existsAfter(/databases/$(database)/documents/rsvp_addresses/$(incoming().addressHash));
       allow update, delete: if false;
     }
   }

@@ -82,7 +82,7 @@ export const CONTENT = {
       phoneLabel: "Nomor HP (WhatsApp)",
       phonePlaceholder: "Contoh: 081234567890",
       addressLabel: "Alamat",
-      addressPlaceholder: "Alamat tempat tinggal saat ini",
+      addressPlaceholder: "Contoh: Jl. Tukad Yeh Aya No. 12, Denpasar",
       sourceLabel: "Mengetahui undangan dari mana",
       sourceOptions: ["Teman", "Keluarga", "Gereja", "Media Sosial"],
       guestCountLabel: "Jumlah peserta yang hadir (maks. 3 orang termasuk Anda)",
@@ -122,17 +122,39 @@ export const CONTENT = {
     validation: {
       fullNameRequired: "Nama lengkap wajib diisi.",
       fullNameMin: "Nama lengkap minimal 3 karakter.",
+      fullNameChars:
+        "Nama lengkap hanya boleh berisi huruf, spasi, titik (.), koma (,), tanda hubung (-), dan apostrof (').",
+      fullNameInvalid:
+        "Masukkan nama lengkap yang valid (minimal 2 huruf, bukan pengulangan karakter).",
+      duplicateName:
+        "Nama lengkap ini sudah terdaftar pada undangan lain. Pengisian ganda tidak diperbolehkan.",
       phoneRequired: "Nomor HP wajib diisi.",
       phoneChars: "Nomor HP hanya boleh berisi angka dan tanda + di awal.",
       phoneFormat:
-        "Gunakan format nomor Indonesia yang valid (08…, 62…, atau +62…), 9–15 digit.",
+        "Gunakan format nomor Indonesia yang valid (08…, 62…, atau +628…), 9–15 digit.",
+      phoneInvalid:
+        "Nomor HP tidak valid (jangan gunakan angka berulang yang sama).",
       duplicatePhone:
         "Nomor HP ini sudah terdaftar. Pengisian ganda tidak diperbolehkan.",
       addressRequired: "Alamat wajib diisi.",
+      addressMin: "Alamat minimal 10 karakter agar lokasi tempat tinggal jelas.",
+      addressInvalid: "Masukkan alamat tempat tinggal yang lengkap dan valid.",
+      duplicateAddress:
+        "Alamat ini sudah terdaftar pada undangan lain. Pengisian ganda tidak diperbolehkan.",
       sourceRequired: "Pilih dari mana Anda mengetahui undangan ini.",
       guestCountRange:
         "Total peserta harus antara 1 hingga {max} orang (termasuk Anda). Jika lebih dari 3 orang, gunakan undangan baru.",
       companionRequired: "Nama teman ke-{index} wajib diisi.",
+      companionMin: "Nama teman ke-{index} minimal 3 karakter.",
+      companionChars:
+        "Nama teman ke-{index} hanya boleh berisi huruf, spasi, titik (.), koma (,), tanda hubung (-), dan apostrof (').",
+      companionInvalid: "Masukkan nama teman ke-{index} yang valid.",
+      companionSameAsSelf:
+        "Nama teman ke-{index} tidak boleh sama dengan nama pendaftar utama.",
+      companionDuplicate:
+        "Nama teman ke-{index} tidak boleh sama dengan nama teman lainnya.",
+      duplicateCompanion:
+        "Nama teman ke-{index} sudah terdaftar pada undangan lain. Pengisian ganda tidak diperbolehkan.",
       seatsCountMismatch: "Silakan pilih tepat {count} kursi pada denah sebelum mengirim.",
       seatsDuplicate: "Nomor kursi yang dipilih tidak boleh sama.",
       seatsInvalidTier: "Pilihan kursi tidak sesuai dengan kategori undangan Anda.",

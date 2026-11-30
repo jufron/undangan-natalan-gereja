@@ -2,6 +2,7 @@ import {
   collection,
   doc,
   getDoc,
+  getDocFromServer,
   getDocs,
   onSnapshot,
   orderBy,
@@ -12,12 +13,21 @@ import {
   writeBatch,
 } from "firebase/firestore";
 import { auth, db, handleFirestoreError, OperationType } from "./firebase.ts";
+import { CONTENT } from "../config/content.js";
 import {
   formatSeatLabel,
   GuestTier,
   isSeatAllowedForTier,
   parseSeatId,
 } from "../utils/seats.ts";
+import {
+  canonicalizeAddress,
+  canonicalizePersonName,
+  collapseWhitespace,
+  validateAddress,
+  validateIndonesianPhone,
+  validatePersonName,
+} from "../utils/validators.js";
 import {
   appendCachedOccupiedSeats,
   clearCheckedNoRsvp,
@@ -37,6 +47,13 @@ export class AuthRequiredError extends Error {
   }
 }
 
+export class RsvpValidationError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "RsvpValidationError";
+  }
+}
+
 export class AlreadyRegisteredError extends Error {
   existingRecord: RsvpRecord;
 
@@ -50,11 +67,45 @@ export class AlreadyRegisteredError extends Error {
 }
 
 export class DuplicatePhoneError extends Error {
-  constructor(
-    message = "Nomor HP ini sudah terdaftar pada undangan lain. Pengisian ganda tidak diperbolehkan."
-  ) {
+  constructor(message = CONTENT.rsvp.validation.duplicatePhone) {
     super(message);
     this.name = "DuplicatePhoneError";
+  }
+}
+
+export type DuplicateFieldType = "namaLengkap" | "alamat" | "namaPendamping";
+
+export class DuplicateFieldError extends Error {
+  field: DuplicateFieldType;
+  companionIndex?: number;
+
+  constructor(
+    field: DuplicateFieldType,
+    message: string,
+    companionIndex?: number
+  ) {
+    super(message);
+    this.name = "DuplicateFieldError";
+    this.field = field;
+    this.companionIndex = companionIndex;
+  }
+}
+
+export class QuotaExceededError extends Error {
+  constructor(
+    message = "Batas kuota harian database Firebase telah tercapai. Silakan coba lagi besok atau hubungi panitia."
+  ) {
+    super(message);
+    this.name = "QuotaExceededError";
+  }
+}
+
+export class PermissionDeniedSubmitError extends Error {
+  constructor(
+    message = "Pendaftaran ditolak oleh sistem keamanan server. Pastikan seluruh isian valid atau coba keluar lalu masuk ulang dengan akun Google."
+  ) {
+    super(message);
+    this.name = "PermissionDeniedSubmitError";
   }
 }
 
@@ -85,11 +136,15 @@ export function normalizeIndonesianPhone(rawPhone: string): string {
   return cleaned;
 }
 
-export async function hashCanonicalPhone(canonicalPhone: string): Promise<string> {
-  const data = new TextEncoder().encode(canonicalPhone);
+export async function sha256Hex(rawValue: string): Promise<string> {
+  const data = new TextEncoder().encode(rawValue);
   const hashBuffer = await window.crypto.subtle.digest("SHA-256", data);
   const hashArray = Array.from(new Uint8Array(hashBuffer));
   return hashArray.map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+export async function hashCanonicalPhone(canonicalPhone: string): Promise<string> {
+  return sha256Hex(canonicalPhone);
 }
 
 export interface SubmitRsvpPayload {
@@ -123,39 +178,46 @@ export interface RsvpRecord {
 
 function sanitizeAndValidatePayload(payload: SubmitRsvpPayload) {
   if (String(payload.honeypot || "").trim() !== "") {
-    throw new Error("Permintaan tidak valid.");
+    throw new RsvpValidationError("Permintaan tidak valid.");
   }
 
-  const namaLengkap = String(payload.namaLengkap || "").trim().slice(0, 120);
+  const namaLengkap = collapseWhitespace(payload.namaLengkap).slice(0, 120);
   const nomorHp = String(payload.nomorHp || "").trim().slice(0, 16);
-  const alamat = String(payload.alamat || "").trim().slice(0, 500);
+  const alamat = collapseWhitespace(payload.alamat).slice(0, 500);
   const sumberUndangan = String(payload.sumberUndangan || "").trim();
   const rawCount = Number(payload.jumlahPeserta);
 
   if (!Number.isInteger(rawCount) || rawCount < 1 || rawCount > MAX_GUESTS) {
-    throw new Error(
+    throw new RsvpValidationError(
       `Total maksimal ${MAX_GUESTS} peserta per undangan (Anda + maks. 2 teman). Jika lebih dari 3 orang, silakan gunakan undangan baru.`
     );
   }
   const jumlahPeserta = rawCount;
 
-  if (namaLengkap.length < 3) {
-    throw new Error("Nama lengkap minimal 3 karakter.");
+  const nameError = validatePersonName(namaLengkap, { isCompanion: false });
+  if (nameError) {
+    throw new RsvpValidationError(nameError);
   }
-  if (!/^\+?[0-9]+$/.test(nomorHp)) {
-    throw new Error("Format nomor HP tidak valid.");
+
+  const phoneError = validateIndonesianPhone(nomorHp);
+  if (phoneError) {
+    throw new RsvpValidationError(phoneError);
   }
   const nomorHpKanonik = normalizeIndonesianPhone(nomorHp);
-  if (!/^\+62[0-9]{8,13}$/.test(nomorHpKanonik)) {
-    throw new Error(
-      "Gunakan format nomor HP Indonesia yang valid (08…, 62…, atau +62…)."
-    );
+
+  const addressError = validateAddress(alamat);
+  if (addressError) {
+    throw new RsvpValidationError(addressError);
   }
-  if (!alamat) {
-    throw new Error("Alamat wajib diisi.");
-  }
+
   if (!ALLOWED_SOURCES.has(sumberUndangan)) {
-    throw new Error("Sumber undangan tidak valid.");
+    throw new RsvpValidationError("Sumber undangan tidak valid.");
+  }
+
+  const canonicalName = canonicalizePersonName(namaLengkap);
+  const canonicalAddr = canonicalizeAddress(alamat);
+  if (!canonicalName || !canonicalAddr) {
+    throw new RsvpValidationError("Data nama atau alamat tidak valid.");
   }
 
   const expectedCompanions = jumlahPeserta - 1;
@@ -163,13 +225,40 @@ function sanitizeAndValidatePayload(payload: SubmitRsvpPayload) {
     ? payload.namaPendamping
     : [];
   const namaPendamping: string[] = [];
+  const canonicalCompanions: string[] = [];
+  const seenCompanions = new Set<string>();
 
   for (let i = 0; i < expectedCompanions; i += 1) {
-    const comp = String(rawCompanions[i] || "").trim().slice(0, 120);
-    if (!comp) {
-      throw new Error(`Nama teman ke-${i + 1} wajib diisi.`);
+    const comp = collapseWhitespace(rawCompanions[i] || "").slice(0, 120);
+    const compError = validatePersonName(comp, {
+      isCompanion: true,
+      index: i + 1,
+    });
+    if (compError) {
+      throw new RsvpValidationError(compError);
     }
+
+    const compCanon = canonicalizePersonName(comp);
+    if (!compCanon || compCanon === canonicalName) {
+      throw new RsvpValidationError(
+        CONTENT.rsvp.validation.companionSameAsSelf.replace(
+          "{index}",
+          String(i + 1)
+        )
+      );
+    }
+    if (seenCompanions.has(compCanon)) {
+      throw new RsvpValidationError(
+        CONTENT.rsvp.validation.companionDuplicate.replace(
+          "{index}",
+          String(i + 1)
+        )
+      );
+    }
+
+    seenCompanions.add(compCanon);
     namaPendamping.push(comp);
+    canonicalCompanions.push(compCanon);
   }
 
   const kategoriTamu: GuestTier =
@@ -178,14 +267,16 @@ function sanitizeAndValidatePayload(payload: SubmitRsvpPayload) {
   const kursiIds = rawSeats.map((s) => String(s || "").trim().toUpperCase());
 
   if (kursiIds.length !== jumlahPeserta) {
-    throw new Error(`Silakan pilih tepat ${jumlahPeserta} kursi pada denah.`);
+    throw new RsvpValidationError(
+      `Silakan pilih tepat ${jumlahPeserta} kursi pada denah.`
+    );
   }
   if (new Set(kursiIds).size !== kursiIds.length) {
-    throw new Error("Pilihan kursi tidak boleh sama.");
+    throw new RsvpValidationError("Pilihan kursi tidak boleh sama.");
   }
   for (const seatId of kursiIds) {
     if (!isSeatAllowedForTier(seatId, kategoriTamu)) {
-      throw new Error(
+      throw new RsvpValidationError(
         `Kursi ${seatId} tidak sesuai dengan zona undangan ${kategoriTamu.toUpperCase()}.`
       );
     }
@@ -195,12 +286,15 @@ function sanitizeAndValidatePayload(payload: SubmitRsvpPayload) {
 
   return {
     namaLengkap,
+    canonicalName,
     nomorHp,
     nomorHpKanonik,
     alamat,
+    canonicalAddr,
     sumberUndangan,
     jumlahPeserta,
     namaPendamping,
+    canonicalCompanions,
     kategoriTamu,
     kursiIds,
     kursiLabels,
@@ -237,15 +331,26 @@ export async function submitRsvpToFirestore(payload: SubmitRsvpPayload) {
   const googleEmail = currentUser.email.slice(0, 254);
 
   const sanitized = sanitizeAndValidatePayload(payload);
-  const phoneHash = await hashCanonicalPhone(sanitized.nomorHpKanonik);
-  const phoneLockPath = `rsvp_phones/${phoneHash}`;
-  const rsvpPath = `rsvps/${uid}`;
+  const [phoneHash, nameHash, addressHash, companionHashes] = await Promise.all([
+    sha256Hex(sanitized.nomorHpKanonik),
+    sha256Hex(sanitized.canonicalName),
+    sha256Hex(sanitized.canonicalAddr),
+    Promise.all(sanitized.canonicalCompanions.map((c) => sha256Hex(c))),
+  ]);
 
+  const rsvpPath = `rsvps/${uid}`;
   const phoneLockRef = doc(db, "rsvp_phones", phoneHash);
+  const nameLockRef = doc(db, "rsvp_names", nameHash);
+  const addressLockRef = doc(db, "rsvp_addresses", addressHash);
+  const companionLockRefs = companionHashes.map((hash, index) => ({
+    index,
+    hash,
+    ref: doc(db, "rsvp_names", hash),
+  }));
   const rsvpRef = doc(db, "rsvps", uid);
 
   // Langsung jalankan atomic writeBatch (0 read pada kondisi normal):
-  // firestore.rules menjamin rsvps/{uid}, rsvp_phones/{phoneHash}, dan seats/{seatId} belum ada.
+  // firestore.rules menjamin seluruh kunci unik (akun, HP, nama, alamat, teman, kursi) belum terpakai.
   const seatRefs = sanitized.kursiIds.map((seatId) => ({
     seatId,
     ref: doc(db, "seats", seatId),
@@ -257,6 +362,23 @@ export async function submitRsvpToFirestore(payload: SubmitRsvpPayload) {
     uid,
     createdAt: serverTimestamp(),
   });
+
+  batch.set(nameLockRef, {
+    uid,
+    createdAt: serverTimestamp(),
+  });
+
+  batch.set(addressLockRef, {
+    uid,
+    createdAt: serverTimestamp(),
+  });
+
+  for (const comp of companionLockRefs) {
+    batch.set(comp.ref, {
+      uid,
+      createdAt: serverTimestamp(),
+    });
+  }
 
   for (const item of seatRefs) {
     batch.set(item.ref, {
@@ -273,8 +395,20 @@ export async function submitRsvpToFirestore(payload: SubmitRsvpPayload) {
   batch.set(rsvpRef, {
     uid,
     googleEmail,
-    ...sanitized,
+    namaLengkap: sanitized.namaLengkap,
+    nameHash,
+    nomorHp: sanitized.nomorHp,
+    nomorHpKanonik: sanitized.nomorHpKanonik,
     phoneHash,
+    alamat: sanitized.alamat,
+    addressHash,
+    sumberUndangan: sanitized.sumberUndangan,
+    jumlahPeserta: sanitized.jumlahPeserta,
+    namaPendamping: sanitized.namaPendamping,
+    companionHashes,
+    kategoriTamu: sanitized.kategoriTamu,
+    kursiIds: sanitized.kursiIds,
+    kursiLabels: sanitized.kursiLabels,
     createdAt: serverTimestamp(),
   });
 
@@ -283,22 +417,65 @@ export async function submitRsvpToFirestore(payload: SubmitRsvpPayload) {
     clearCheckedNoRsvp(uid);
     appendCachedOccupiedSeats(sanitized.kategoriTamu, sanitized.kursiIds);
   } catch (error) {
-    // Hanya saat batch ditolak barulah cek penyebab pastinya (akun, HP, atau kursi bentrok)
+    const rawMsg = error instanceof Error ? error.message : String(error || "");
+    const rawCode =
+      typeof (error as { code?: unknown })?.code === "string"
+        ? String((error as { code: string }).code).toLowerCase()
+        : "";
+    const lowerMsg = rawMsg.toLowerCase();
+
+    if (rawCode.includes("resource-exhausted") || lowerMsg.includes("quota exceeded")) {
+      throw new QuotaExceededError();
+    }
+
+    // Hanya saat batch ditolak barulah cek penyebab pastinya (akun, HP, nama, teman, alamat, atau kursi)
     try {
-      const recheckRsvp = await getDoc(rsvpRef);
+      const recheckRsvp = await getDocFromServer(rsvpRef);
       if (recheckRsvp.exists()) {
         clearCheckedNoRsvp(uid);
         throw new AlreadyRegisteredError(
           mapSnapshotToRecord(recheckRsvp.id, recheckRsvp.data())
         );
       }
-      const recheckPhone = await getDoc(phoneLockRef);
+
+      const recheckPhone = await getDocFromServer(phoneLockRef);
       if (recheckPhone.exists()) {
         throw new DuplicatePhoneError();
       }
+
+      const recheckName = await getDocFromServer(nameLockRef);
+      if (recheckName.exists()) {
+        throw new DuplicateFieldError(
+          "namaLengkap",
+          CONTENT.rsvp.validation.duplicateName
+        );
+      }
+
+      const recheckAddress = await getDocFromServer(addressLockRef);
+      if (recheckAddress.exists()) {
+        throw new DuplicateFieldError(
+          "alamat",
+          CONTENT.rsvp.validation.duplicateAddress
+        );
+      }
+
+      for (const comp of companionLockRefs) {
+        const compSnap = await getDocFromServer(comp.ref);
+        if (compSnap.exists()) {
+          throw new DuplicateFieldError(
+            "namaPendamping",
+            CONTENT.rsvp.validation.duplicateCompanion.replace(
+              "{index}",
+              String(comp.index + 1)
+            ),
+            comp.index
+          );
+        }
+      }
+
       const newlyOccupied: string[] = [];
       for (const item of seatRefs) {
-        const seatSnap = await getDoc(item.ref);
+        const seatSnap = await getDocFromServer(item.ref);
         if (seatSnap.exists()) {
           newlyOccupied.push(item.seatId);
         }
@@ -311,11 +488,21 @@ export async function submitRsvpToFirestore(payload: SubmitRsvpPayload) {
       if (
         recheckError instanceof AlreadyRegisteredError ||
         recheckError instanceof DuplicatePhoneError ||
+        recheckError instanceof DuplicateFieldError ||
         recheckError instanceof SeatOccupiedError
       ) {
         throw recheckError;
       }
     }
+
+    if (
+      rawCode.includes("permission-denied") ||
+      lowerMsg.includes("missing or insufficient permissions")
+    ) {
+      console.error("Firestore permission denied during RSVP submit:", rawMsg);
+      throw new PermissionDeniedSubmitError();
+    }
+
     handleFirestoreError(error, OperationType.WRITE, rsvpPath);
   }
 
@@ -323,7 +510,16 @@ export async function submitRsvpToFirestore(payload: SubmitRsvpPayload) {
     id: uid,
     uid,
     googleEmail,
-    ...sanitized,
+    namaLengkap: sanitized.namaLengkap,
+    nomorHp: sanitized.nomorHp,
+    nomorHpKanonik: sanitized.nomorHpKanonik,
+    alamat: sanitized.alamat,
+    sumberUndangan: sanitized.sumberUndangan,
+    jumlahPeserta: sanitized.jumlahPeserta,
+    namaPendamping: sanitized.namaPendamping,
+    kategoriTamu: sanitized.kategoriTamu,
+    kursiIds: sanitized.kursiIds,
+    kursiLabels: sanitized.kursiLabels,
   };
 }
 

@@ -113,16 +113,16 @@ export default function Countdown() {
           </Reveal>
         ) : (
           <Reveal delay={0.05}>
-            <div className="grid grid-cols-2 sm:grid-cols-4 border-y border-white/15 divide-y sm:divide-y-0 sm:divide-x divide-white/15">
+            <div className="grid grid-cols-4 border-y border-white/15 divide-x divide-white/15">
               {units.map((unit) => (
                 <div
                   key={unit.label}
-                  className="py-7 sm:py-9 px-4 sm:px-6 flex flex-col items-start sm:items-center justify-center"
+                  className="py-5 sm:py-9 px-1.5 sm:px-6 flex flex-col items-center justify-center text-center"
                 >
-                  <span className="font-serif font-semibold text-4xl sm:text-6xl leading-none tabular-nums text-white">
+                  <span className="font-serif font-semibold text-2xl min-[380px]:text-3xl sm:text-6xl leading-none tabular-nums text-white">
                     {unit.value}
                   </span>
-                  <span className="mt-3 text-xs sm:text-sm font-medium tracking-wide text-[#E7CF9B]">
+                  <span className="mt-2 sm:mt-3 text-[11px] sm:text-sm font-medium tracking-wide text-[#E7CF9B]">
                     {unit.label}
                   </span>
                 </div>

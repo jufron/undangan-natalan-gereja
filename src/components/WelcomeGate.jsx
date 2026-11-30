@@ -8,6 +8,7 @@ import { CONTENT } from "../config/content";
 import LogoMark from "./LogoMark";
 import RsvpForm from "./RsvpForm";
 import ParallaxLayer from "./ParallaxLayer";
+import BackToTopButton from "./BackToTopButton";
 import {
   HangingOrnaments,
   PineSprig,
@@ -328,6 +329,7 @@ function WelcomeFormStep({
           />
         )}
       </main>
+      <BackToTopButton />
     </div>
   );
 }

@@ -21,6 +21,7 @@ import ShareSection from "./components/ShareSection";
 import Footer from "./components/Footer";
 import MusicPlayer from "./components/MusicPlayer";
 import PanitiaPanel from "./components/PanitiaPanel";
+import BackToTopButton from "./components/BackToTopButton";
 
 function isPanitiaQueryActive() {
   if (typeof window === "undefined") return false;
@@ -217,6 +218,7 @@ export default function App() {
         <ShareSection />
       </main>
       <Footer onOpenPanitia={openPanitiaView} />
+      <BackToTopButton />
       <MusicPlayer />
     </div>
   );

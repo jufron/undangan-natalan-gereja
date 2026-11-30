@@ -7,8 +7,12 @@ import { validateRsvpForm } from "../utils/validators";
 import {
   AlreadyRegisteredError,
   AuthRequiredError,
+  DuplicateFieldError,
   DuplicatePhoneError,
   fetchOccupiedSeatsOnce,
+  PermissionDeniedSubmitError,
+  QuotaExceededError,
+  RsvpValidationError,
   SeatOccupiedError,
   submitRsvpToFirestore,
 } from "../lib/rsvpService";
@@ -150,6 +154,7 @@ export default function RsvpForm({
       nextCompanions[index] = value;
       return { ...prev, namaPendamping: nextCompanions };
     });
+    setSubmitError("");
 
     setErrors((prev) => {
       if (!prev.namaPendamping || !prev.namaPendamping[index]) return prev;
@@ -263,6 +268,34 @@ export default function RsvpForm({
         return;
       }
 
+      if (error instanceof DuplicateFieldError) {
+        if (
+          error.field === "namaPendamping" &&
+          typeof error.companionIndex === "number"
+        ) {
+          const targetIdx = error.companionIndex;
+          setErrors((prev) => {
+            const nextCompErrors = Array.isArray(prev.namaPendamping)
+              ? [...prev.namaPendamping]
+              : [];
+            nextCompErrors[targetIdx] = error.message;
+            return { ...prev, namaPendamping: nextCompErrors };
+          });
+          setSubmitError(error.message);
+          companionRefs.current[targetIdx]?.focus();
+          return;
+        }
+
+        setErrors((prev) => ({ ...prev, [error.field]: error.message }));
+        setSubmitError(error.message);
+        if (error.field === "namaLengkap") {
+          namaRef.current?.focus();
+        } else if (error.field === "alamat") {
+          alamatRef.current?.focus();
+        }
+        return;
+      }
+
       if (error instanceof SeatOccupiedError) {
         setOccupiedSeats((prev) => {
           const next = new Map(prev);
@@ -280,6 +313,15 @@ export default function RsvpForm({
         setErrors((prev) => ({ ...prev, kursiIds: error.message }));
         setSubmitError(error.message);
         seatSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+        return;
+      }
+
+      if (
+        error instanceof RsvpValidationError ||
+        error instanceof QuotaExceededError ||
+        error instanceof PermissionDeniedSubmitError
+      ) {
+        setSubmitError(error.message);
         return;
       }
 
@@ -360,6 +402,7 @@ export default function RsvpForm({
               onChange={(e) => {
                 setForm((prev) => ({ ...prev, namaLengkap: e.target.value }));
                 clearFieldError("namaLengkap");
+                setSubmitError("");
               }}
               aria-invalid={Boolean(errors.namaLengkap)}
               aria-describedby={errors.namaLengkap ? `${idPrefix}-err-nama` : undefined}
@@ -430,6 +473,7 @@ export default function RsvpForm({
               onChange={(e) => {
                 setForm((prev) => ({ ...prev, alamat: e.target.value }));
                 clearFieldError("alamat");
+                setSubmitError("");
               }}
               aria-invalid={Boolean(errors.alamat)}
               aria-describedby={errors.alamat ? `${idPrefix}-err-alamat` : undefined}

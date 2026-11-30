@@ -30,6 +30,7 @@ import {
 } from "../utils/seats";
 import { CONTENT } from "../config/content";
 import LogoMark from "./LogoMark";
+import BackToTopButton from "./BackToTopButton";
 
 function formatWitaDateTime(isoString) {
   if (!isoString) return "-";
@@ -671,6 +672,7 @@ export default function PanitiaPanel({ onBack }) {
           </div>
         )}
       </main>
+      <BackToTopButton />
     </div>
   );
 }

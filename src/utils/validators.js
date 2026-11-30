@@ -2,45 +2,157 @@ import { CONTENT } from "../config/content";
 import { isSeatAllowedForTier } from "./seats";
 
 export const ALLOWED_SOURCES = CONTENT.rsvp.fields.sourceOptions;
+export const PERSON_NAME_REGEX = /^[A-Za-z'., -]+$/;
+export const CANONICAL_PHONE_REGEX = /^\+628[1-9][0-9]{6,12}$/;
 
 /**
- * Memvalidasi format nomor HP Indonesia (08..., 62..., atau +62...),
- * hanya karakter angka dan +, panjang 9-15 digit.
+ * Menormalkan spasi berlebih menjadi spasi tunggal.
  */
-export function validateIndonesianPhone(rawPhone) {
-  const value = String(rawPhone || "").trim();
-  if (!value) {
-    return CONTENT.rsvp.validation.phoneRequired;
+export function collapseWhitespace(value) {
+  return String(value || "").trim().replace(/\s+/g, " ");
+}
+
+/**
+ * Normalisasi kanonik nama orang (huruf kecil, tanpa tanda baca/spasi ganda)
+ * untuk deteksi duplikasi lintas variasi penulisan.
+ */
+export function canonicalizePersonName(rawName) {
+  return String(rawName || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
+ * Normalisasi kanonik alamat (huruf kecil & angka, tanpa tanda baca/spasi ganda)
+ * untuk deteksi duplikasi alamat lintas variasi penulisan.
+ */
+export function canonicalizeAddress(rawAddress) {
+  return String(rawAddress || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
+ * Memvalidasi format nama lengkap pendaftar atau nama teman.
+ */
+export function validatePersonName(rawName, { isCompanion = false, index = 1 } = {}) {
+  const v = CONTENT.rsvp.validation;
+  const name = collapseWhitespace(rawName);
+  const idx = String(index);
+
+  if (!name) {
+    return isCompanion
+      ? v.companionRequired.replace("{index}", idx)
+      : v.fullNameRequired;
   }
 
-  if (!/^\+?[0-9]+$/.test(value)) {
-    return CONTENT.rsvp.validation.phoneChars;
+  if (name.length < 3 || name.length > 120) {
+    return isCompanion
+      ? v.companionMin.replace("{index}", idx)
+      : v.fullNameMin;
   }
 
-  const digitsOnly = value.replace(/^\+/, "");
-  if (digitsOnly.length < 9 || digitsOnly.length > 15) {
-    return CONTENT.rsvp.validation.phoneFormat;
+  if (!PERSON_NAME_REGEX.test(name)) {
+    return isCompanion
+      ? v.companionChars.replace("{index}", idx)
+      : v.fullNameChars;
   }
 
-  if (!/^(08|62|\+62)/.test(value)) {
-    return CONTENT.rsvp.validation.phoneFormat;
+  const lettersOnly = name.replace(/[^A-Za-z]/g, "");
+  if (lettersOnly.length < 2 || /^([a-z])\1+$/i.test(lettersOnly)) {
+    return isCompanion
+      ? v.companionInvalid.replace("{index}", idx)
+      : v.fullNameInvalid;
   }
 
   return "";
 }
 
 /**
- * Memvalidasi seluruh field form RSVP termasuk kecocokan jumlah kursi dengan jumlah peserta.
+ * Memvalidasi format nomor HP Indonesia (08..., 62..., atau +62...)
+ * dengan standar +628[1-9]..., panjang 9-15 digit, serta menolak nomor dummy berulang.
+ */
+export function validateIndonesianPhone(rawPhone) {
+  const v = CONTENT.rsvp.validation;
+  const value = String(rawPhone || "").trim();
+  if (!value) {
+    return v.phoneRequired;
+  }
+
+  if (!/^\+?[0-9]+$/.test(value)) {
+    return v.phoneChars;
+  }
+
+  const digitsOnly = value.replace(/^\+/, "");
+  if (digitsOnly.length < 9 || digitsOnly.length > 15) {
+    return v.phoneFormat;
+  }
+
+  if (!/^(08|62|\+62)/.test(value)) {
+    return v.phoneFormat;
+  }
+
+  let canonical = value;
+  if (value.startsWith("62")) {
+    canonical = `+${value}`;
+  } else if (value.startsWith("08")) {
+    canonical = `+62${value.slice(1)}`;
+  }
+
+  if (!CANONICAL_PHONE_REGEX.test(canonical)) {
+    return v.phoneFormat;
+  }
+
+  const subscriberDigits = canonical.slice(3);
+  if (/^(.)\1+$/.test(subscriberDigits) || /(.)\1{6,}/.test(subscriberDigits)) {
+    return v.phoneInvalid;
+  }
+
+  return "";
+}
+
+/**
+ * Memvalidasi format dan kelengkapan alamat tempat tinggal (minimal 10 karakter).
+ */
+export function validateAddress(rawAddress) {
+  const v = CONTENT.rsvp.validation;
+  const address = collapseWhitespace(rawAddress);
+
+  if (!address) {
+    return v.addressRequired;
+  }
+
+  if (address.length < 10 || address.length > 500) {
+    return v.addressMin;
+  }
+
+  const lettersOnly = address.replace(/[^A-Za-z]/g, "");
+  const compactNoSpaces = address.replace(/\s+/g, "");
+  if (lettersOnly.length < 3 || /^(.)\1+$/i.test(compactNoSpaces)) {
+    return v.addressInvalid;
+  }
+
+  return "";
+}
+
+/**
+ * Memvalidasi seluruh field form RSVP termasuk keunikan antar nama serta kecocokan kursi.
  */
 export function validateRsvpForm(values, maxGuests = 3) {
   const errors = {};
   const v = CONTENT.rsvp.validation;
 
-  const fullName = String(values.namaLengkap || "").trim();
-  if (!fullName) {
-    errors.namaLengkap = v.fullNameRequired;
-  } else if (fullName.length < 3) {
-    errors.namaLengkap = v.fullNameMin;
+  const fullNameError = validatePersonName(values.namaLengkap, {
+    isCompanion: false,
+  });
+  if (fullNameError) {
+    errors.namaLengkap = fullNameError;
   }
 
   const phoneError = validateIndonesianPhone(values.nomorHp);
@@ -48,9 +160,9 @@ export function validateRsvpForm(values, maxGuests = 3) {
     errors.nomorHp = phoneError;
   }
 
-  const address = String(values.alamat || "").trim();
-  if (!address) {
-    errors.alamat = v.addressRequired;
+  const addressError = validateAddress(values.alamat);
+  if (addressError) {
+    errors.alamat = addressError;
   }
 
   if (!ALLOWED_SOURCES.includes(values.sumberUndangan)) {
@@ -62,17 +174,34 @@ export function validateRsvpForm(values, maxGuests = 3) {
     errors.jumlahPeserta = v.guestCountRange.replace("{max}", String(maxGuests));
   }
 
+  const mainCanonicalName = canonicalizePersonName(values.namaLengkap);
+
   if (Number.isInteger(count) && count > 1) {
     const companionErrors = [];
+    const seenCompanions = new Set();
     const expectedCount = count - 1;
+
     for (let i = 0; i < expectedCount; i += 1) {
-      const compName = String((values.namaPendamping || [])[i] || "").trim();
-      if (!compName) {
-        companionErrors[i] = v.companionRequired.replace("{index}", String(i + 1));
-      } else {
-        companionErrors[i] = "";
+      const rawComp = (values.namaPendamping || [])[i] || "";
+      let compError = validatePersonName(rawComp, {
+        isCompanion: true,
+        index: i + 1,
+      });
+
+      if (!compError) {
+        const compCanonical = canonicalizePersonName(rawComp);
+        if (mainCanonicalName && compCanonical === mainCanonicalName) {
+          compError = v.companionSameAsSelf.replace("{index}", String(i + 1));
+        } else if (seenCompanions.has(compCanonical)) {
+          compError = v.companionDuplicate.replace("{index}", String(i + 1));
+        } else {
+          seenCompanions.add(compCanonical);
+        }
       }
+
+      companionErrors[i] = compError;
     }
+
     if (companionErrors.some(Boolean)) {
       errors.namaPendamping = companionErrors;
     }
