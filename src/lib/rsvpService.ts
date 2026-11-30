@@ -493,6 +493,7 @@ export async function submitRsvpToFirestore(payload: SubmitRsvpPayload) {
       ) {
         throw recheckError;
       }
+      console.warn("Firestore conflict recheck error:", recheckError);
     }
 
     if (

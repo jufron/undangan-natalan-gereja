@@ -217,16 +217,6 @@ service cloud.firestore {
         && data.createdAt == request.time;
     }
 
-    function nameMatchesRsvp(rsvpData, nameHash) {
-      return rsvpData.nameHash == nameHash
-        || nameHash in rsvpData.companionHashes;
-    }
-
-    function seatMatchesRsvp(rsvpData, seatId, phoneHash) {
-      return rsvpData.phoneHash == phoneHash
-        && seatId in rsvpData.kursiIds;
-    }
-
     match /rsvp_phones/{phoneHash} {
       allow get: if isVerifiedUser() && isValidHashId(phoneHash);
       allow list: if false;
@@ -243,7 +233,8 @@ service cloud.firestore {
       allow create: if isVerifiedUser()
         && isValidHashId(nameHash)
         && isValidHashLock(incoming())
-        && nameMatchesRsvp(getAfter(/databases/$(database)/documents/rsvps/$(request.auth.uid)).data, nameHash);
+        && !exists(/databases/$(database)/documents/rsvps/$(request.auth.uid))
+        && getAfter(/databases/$(database)/documents/rsvps/$(request.auth.uid)).data.uid == request.auth.uid;
       allow update, delete: if false;
     }
 
@@ -262,7 +253,7 @@ service cloud.firestore {
       allow create: if isVerifiedUser()
         && isValidSeatId(seatId)
         && isValidSeatLock(incoming(), seatId)
-        && seatMatchesRsvp(getAfter(/databases/$(database)/documents/rsvps/$(request.auth.uid)).data, seatId, incoming().phoneHash);
+        && getAfter(/databases/$(database)/documents/rsvps/$(request.auth.uid)).data.phoneHash == incoming().phoneHash;
       allow update, delete: if false;
     }
 
