@@ -23,6 +23,8 @@ import {
 } from "../utils/storage";
 import {
   buildInvitationLink,
+  buildRegistrationCode,
+  getShortUidCode,
   TOTAL_REGULAR_SEATS,
   TOTAL_VIP_SEATS,
 } from "../utils/seats";
@@ -199,7 +201,13 @@ export default function PanitiaPanel({ onBack }) {
       const seatsText = Array.isArray(row.kursiLabels)
         ? row.kursiLabels.join(" ").toLowerCase()
         : "";
+      const rowUid = row.uid || row.id || "";
+      const shortUid = getShortUidCode(rowUid, row.namaLengkap).toLowerCase();
+      const regCode = buildRegistrationCode(rowUid, row.namaLengkap).toLowerCase();
       return (
+        shortUid.includes(queryText) ||
+        regCode.includes(queryText) ||
+        String(rowUid).toLowerCase().includes(queryText) ||
         String(row.namaLengkap || "").toLowerCase().includes(queryText) ||
         String(row.nomorHp || "").toLowerCase().includes(queryText) ||
         String(row.googleEmail || "").toLowerCase().includes(queryText) ||
@@ -213,6 +221,8 @@ export default function PanitiaPanel({ onBack }) {
   function handleExportCsv() {
     const headers = [
       "Waktu Daftar (WITA)",
+      "UID 6 Digit",
+      "Kode Registrasi",
       "Nama Lengkap",
       "Akun Google",
       "Nomor HP",
@@ -223,18 +233,23 @@ export default function PanitiaPanel({ onBack }) {
       "Jumlah Peserta",
       "Nama Teman",
     ];
-    const rows = filteredGuests.map((item) => [
-      formatWitaDateTime(item.createdAt),
-      item.namaLengkap,
-      item.googleEmail || "",
-      `'${item.nomorHp}`,
-      item.kategoriTamu === "vip" ? "VIP" : "Reguler",
-      Array.isArray(item.kursiLabels) ? item.kursiLabels.join(" | ") : "",
-      item.alamat,
-      item.sumberUndangan,
-      item.jumlahPeserta,
-      Array.isArray(item.namaPendamping) ? item.namaPendamping.join(", ") : "",
-    ]);
+    const rows = filteredGuests.map((item) => {
+      const itemUid = item.uid || item.id || "";
+      return [
+        formatWitaDateTime(item.createdAt),
+        getShortUidCode(itemUid, item.namaLengkap),
+        buildRegistrationCode(itemUid, item.namaLengkap),
+        item.namaLengkap,
+        item.googleEmail || "",
+        `'${item.nomorHp}`,
+        item.kategoriTamu === "vip" ? "VIP" : "Reguler",
+        Array.isArray(item.kursiLabels) ? item.kursiLabels.join(" | ") : "",
+        item.alamat,
+        item.sumberUndangan,
+        item.jumlahPeserta,
+        Array.isArray(item.namaPendamping) ? item.namaPendamping.join(", ") : "",
+      ];
+    });
 
     const csv = [headers, ...rows]
       .map((row) => row.map(escapeCsvCell).join(","))
@@ -559,7 +574,10 @@ export default function PanitiaPanel({ onBack }) {
                             {formatWitaDateTime(row.createdAt)}
                           </td>
                           <td className="py-4 px-4 font-semibold text-[#1A0B22]">
-                            {row.namaLengkap}
+                            <p>{row.namaLengkap}</p>
+                            <p className="mt-0.5 text-xs font-medium text-[#8A00B8] tabular-nums">
+                              UID: {getShortUidCode(row.uid || row.id, row.namaLengkap)}
+                            </p>
                           </td>
                           <td className="py-4 px-4 text-[#1A0B22] tabular-nums whitespace-nowrap">
                             {row.nomorHp}
@@ -607,9 +625,14 @@ export default function PanitiaPanel({ onBack }) {
                   {filteredGuests.map((row) => (
                     <div key={row.id} className="py-4 space-y-1.5">
                       <div className="flex items-baseline justify-between gap-2">
-                        <p className="font-semibold text-base text-[#1A0B22]">
-                          {row.namaLengkap}
-                        </p>
+                        <div>
+                          <p className="font-semibold text-base text-[#1A0B22]">
+                            {row.namaLengkap}
+                          </p>
+                          <p className="text-xs font-medium text-[#8A00B8] tabular-nums">
+                            UID: {getShortUidCode(row.uid || row.id, row.namaLengkap)}
+                          </p>
+                        </div>
                         <span className="text-xs font-semibold text-[#8A00B8] tabular-nums shrink-0">
                           {row.kategoriTamu === "vip" ? "VIP" : "Reguler"} ·{" "}
                           {row.jumlahPeserta} orang

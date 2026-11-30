@@ -87,16 +87,20 @@ export function buildInvitationLink(tier: GuestTier): string {
   return url.toString();
 }
 
-export function buildRegistrationCode(uid: string, namaLengkap = ""): string {
+export function getShortUidCode(uid: string, namaLengkap = ""): string {
   const cleanedUid = String(uid || "")
     .replace(/[^a-zA-Z0-9]/g, "")
     .toUpperCase();
   if (cleanedUid.length >= 6) {
-    return `NTL26-${cleanedUid.slice(0, 6)}`;
+    return cleanedUid.slice(0, 6);
   }
   const cleanedName = String(namaLengkap || "")
     .replace(/[^a-zA-Z0-9]/g, "")
     .toUpperCase()
     .padEnd(6, "X");
-  return `NTL26-${cleanedName.slice(0, 6)}`;
+  return cleanedName.slice(0, 6);
+}
+
+export function buildRegistrationCode(uid: string, namaLengkap = ""): string {
+  return `NTL26-${getShortUidCode(uid, namaLengkap)}`;
 }

@@ -5,7 +5,11 @@ import {
   CHURCH_LOGO_SRC,
   FALLBACK_CHURCH_LOGO_SRC,
 } from "../components/LogoMark";
-import { buildRegistrationCode, formatSeatLabel } from "./seats";
+import {
+  buildRegistrationCode,
+  formatSeatLabel,
+  getShortUidCode,
+} from "./seats";
 
 export interface TicketSessionData {
   uid?: string;
@@ -45,6 +49,20 @@ export function getTicketRegistrationCode(session: TicketSessionData): string {
   );
 }
 
+export function getTicketShortUid(session: TicketSessionData): string {
+  if (session.uid) {
+    return getShortUidCode(session.uid, session.namaLengkap || "");
+  }
+  if (session.kodeRegistrasi) {
+    const tail = String(session.kodeRegistrasi).split("-").pop() || "";
+    const cleaned = tail.replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
+    if (cleaned.length >= 6) {
+      return cleaned.slice(0, 6);
+    }
+  }
+  return getShortUidCode("", session.namaLengkap || "");
+}
+
 export function formatCompanionsSummary(session: TicketSessionData): string {
   const companions = Array.isArray(session.namaPendamping)
     ? session.namaPendamping.filter(Boolean)
@@ -56,24 +74,11 @@ export function formatCompanionsSummary(session: TicketSessionData): string {
 }
 
 /**
- * Menyusun isi QR Code super ringkas (hanya Nama, Yang diajak, Tipe Reguler/VIP, dan Posisi kursi)
- * agar modul QR lebih besar dan cepat terbaca kamera saat registrasi.
+ * Menyusun isi QR Code hanya berupa UID 6 karakter agar struktur QR sangat sederhana
+ * dan seketika terbaca oleh sistem maupun kamera registrasi.
  */
 export function buildTicketQrPayload(session: TicketSessionData): string {
-  const tierLabel = session.kategoriTamu === "vip" ? "VIP" : "Reguler";
-  const seats = getTicketSeatLabels(session);
-  const companions = Array.isArray(session.namaPendamping)
-    ? session.namaPendamping.map((name) => String(name).trim()).filter(Boolean)
-    : [];
-  const invitedText =
-    companions.length > 0 ? companions.join(", ") : "Tidak ada";
-
-  return [
-    `Nama: ${session.namaLengkap || "-"}`,
-    `Yang diajak: ${invitedText}`,
-    `Tipe: ${tierLabel}`,
-    `Kursi: ${seats.length > 0 ? seats.join(" | ") : "-"}`,
-  ].join("\n");
+  return getTicketShortUid(session);
 }
 
 function loadImage(src: string): Promise<HTMLImageElement> {

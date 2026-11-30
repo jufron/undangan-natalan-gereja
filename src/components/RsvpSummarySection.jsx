@@ -73,6 +73,7 @@ export default function RsvpSummarySection({ session, onSignOut }) {
       cancelled = true;
     };
   }, [
+    session?.uid,
     guestName,
     address,
     phone,

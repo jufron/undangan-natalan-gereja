@@ -159,7 +159,7 @@ export const CONTENT = {
     downloadSuccessMessage:
       "Undangan Digital berhasil diunduh. Cek folder Unduhan atau Galeri di handphone Anda.",
     qrScanHint:
-      "Pindai QR Code di meja registrasi untuk melihat nama, yang diajak, tipe (Reguler/VIP), dan posisi kursi.",
+      "Pindai QR Code (UID 6 digit) di meja registrasi untuk verifikasi cepat data tamu & kursi.",
   },
   panitia: {
     kicker: "Panel Panitia",
@@ -183,7 +183,8 @@ export const CONTENT = {
     totalGuestsLabel: "Total Peserta Hadir",
     vipOccupancyLabel: "Kursi VIP Terisi",
     regulerOccupancyLabel: "Kursi Reguler Terisi",
-    searchPlaceholder: "Cari nama, nomor HP, nomor kursi, atau teman...",
+    searchPlaceholder:
+      "Cari nama, UID 6 digit, kode registrasi, nomor HP, atau kursi...",
     allSourcesLabel: "Semua Sumber",
     allTiersLabel: "Semua Kategori",
     emptyMessage: "Belum ada tamu yang mengisi konfirmasi kehadiran.",
