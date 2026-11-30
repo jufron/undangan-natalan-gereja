@@ -429,6 +429,7 @@ export async function submitRsvpToFirestore(payload: SubmitRsvpPayload) {
     }
 
     // Hanya saat batch ditolak barulah cek penyebab pastinya (akun, HP, nama, teman, alamat, atau kursi)
+    let recheckFailure: string | null = null;
     try {
       const recheckRsvp = await getDocFromServer(rsvpRef);
       if (recheckRsvp.exists()) {
@@ -493,6 +494,10 @@ export async function submitRsvpToFirestore(payload: SubmitRsvpPayload) {
       ) {
         throw recheckError;
       }
+      recheckFailure =
+        recheckError instanceof Error
+          ? recheckError.message
+          : String(recheckError || "unknown");
       console.warn("Firestore conflict recheck error:", recheckError);
     }
 
@@ -500,7 +505,29 @@ export async function submitRsvpToFirestore(payload: SubmitRsvpPayload) {
       rawCode.includes("permission-denied") ||
       lowerMsg.includes("missing or insufficient permissions")
     ) {
-      console.error("Firestore permission denied during RSVP submit:", rawMsg);
+      let emailVerifiedClaim: unknown = currentUser.emailVerified;
+      try {
+        const tokenResult = await currentUser.getIdTokenResult(true);
+        emailVerifiedClaim = tokenResult.claims.email_verified;
+        if (tokenResult.claims.email_verified !== true) {
+          throw new AuthRequiredError(
+            "Sesi verifikasi akun Google Anda perlu diperbarui. Silakan keluar lalu masuk ulang dengan akun Google."
+          );
+        }
+      } catch (tokenErr) {
+        if (tokenErr instanceof AuthRequiredError) {
+          throw tokenErr;
+        }
+      }
+      console.error("Firestore permission denied during RSVP submit:", {
+        code: rawCode,
+        message: rawMsg,
+        emailVerifiedClaim,
+        guestCount: sanitized.jumlahPeserta,
+        tier: sanitized.kategoriTamu,
+        seatsCount: sanitized.kursiIds.length,
+        recheckFailure,
+      });
       throw new PermissionDeniedSubmitError();
     }
 

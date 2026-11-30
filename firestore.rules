@@ -17,7 +17,8 @@ service cloud.firestore {
 
     function isPanitia() {
       return isVerifiedUser()
-        && request.auth.token.email == 'jufrontamoama@gmail.com';
+        && request.auth.token.email is string
+        && request.auth.token.email.lower() == 'jufrontamoama@gmail.com';
     }
 
     function incoming() {
@@ -41,7 +42,7 @@ service cloud.firestore {
       return name is string
         && name.size() >= 3
         && name.size() <= 120
-        && name.matches('^[A-Za-z\'., -]+$')
+        && name.matches("^[A-Za-z'., -]+$")
         && name.matches('.*[A-Za-z].*[A-Za-z].*');
     }
 
@@ -132,7 +133,8 @@ service cloud.firestore {
         && data.googleEmail is string
         && data.googleEmail.size() >= 3
         && data.googleEmail.size() <= 254
-        && data.googleEmail == request.auth.token.email
+        && request.auth.token.email is string
+        && data.googleEmail.lower() == request.auth.token.email.lower()
         && isValidPersonName(data.namaLengkap)
         && isValidHashId(data.nameHash)
         && data.nomorHp is string
@@ -164,14 +166,12 @@ service cloud.firestore {
           isValidPersonName(data.namaPendamping[0])
           && isValidHashId(data.companionHashes[0])
           && data.companionHashes[0] != data.nameHash
-          && existsAfter(/databases/$(database)/documents/rsvp_names/$(data.companionHashes[0]))
         ))
         && (data.namaPendamping.size() < 2 || (
           isValidPersonName(data.namaPendamping[1])
           && isValidHashId(data.companionHashes[1])
           && data.companionHashes[1] != data.nameHash
           && data.companionHashes[0] != data.companionHashes[1]
-          && existsAfter(/databases/$(database)/documents/rsvp_names/$(data.companionHashes[1]))
         ))
         && data.kategoriTamu is string
         && data.kategoriTamu in ['vip', 'reguler']
@@ -181,20 +181,17 @@ service cloud.firestore {
         && (data.kursiIds.size() < 1 || (
           isValidSeatId(data.kursiIds[0])
           && isSeatMatchesTier(data.kursiIds[0], data.kategoriTamu)
-          && existsAfter(/databases/$(database)/documents/seats/$(data.kursiIds[0]))
         ))
         && (data.kursiIds.size() < 2 || (
           isValidSeatId(data.kursiIds[1])
           && isSeatMatchesTier(data.kursiIds[1], data.kategoriTamu)
           && data.kursiIds[0] != data.kursiIds[1]
-          && existsAfter(/databases/$(database)/documents/seats/$(data.kursiIds[1]))
         ))
         && (data.kursiIds.size() < 3 || (
           isValidSeatId(data.kursiIds[2])
           && isSeatMatchesTier(data.kursiIds[2], data.kategoriTamu)
           && data.kursiIds[0] != data.kursiIds[2]
           && data.kursiIds[1] != data.kursiIds[2]
-          && existsAfter(/databases/$(database)/documents/seats/$(data.kursiIds[2]))
         ))
         && data.kursiLabels is list
         && data.kursiLabels.size() == data.jumlahPeserta
@@ -223,6 +220,7 @@ service cloud.firestore {
       allow create: if isVerifiedUser()
         && isValidHashId(phoneHash)
         && isValidHashLock(incoming())
+        && existsAfter(/databases/$(database)/documents/rsvps/$(request.auth.uid))
         && getAfter(/databases/$(database)/documents/rsvps/$(request.auth.uid)).data.phoneHash == phoneHash;
       allow update, delete: if false;
     }
@@ -233,8 +231,18 @@ service cloud.firestore {
       allow create: if isVerifiedUser()
         && isValidHashId(nameHash)
         && isValidHashLock(incoming())
-        && !exists(/databases/$(database)/documents/rsvps/$(request.auth.uid))
-        && getAfter(/databases/$(database)/documents/rsvps/$(request.auth.uid)).data.uid == request.auth.uid;
+        && existsAfter(/databases/$(database)/documents/rsvps/$(request.auth.uid))
+        && (
+          getAfter(/databases/$(database)/documents/rsvps/$(request.auth.uid)).data.nameHash == nameHash
+          || (
+            getAfter(/databases/$(database)/documents/rsvps/$(request.auth.uid)).data.companionHashes.size() >= 1
+            && getAfter(/databases/$(database)/documents/rsvps/$(request.auth.uid)).data.companionHashes[0] == nameHash
+          )
+          || (
+            getAfter(/databases/$(database)/documents/rsvps/$(request.auth.uid)).data.companionHashes.size() >= 2
+            && getAfter(/databases/$(database)/documents/rsvps/$(request.auth.uid)).data.companionHashes[1] == nameHash
+          )
+        );
       allow update, delete: if false;
     }
 
@@ -244,6 +252,7 @@ service cloud.firestore {
       allow create: if isVerifiedUser()
         && isValidHashId(addressHash)
         && isValidHashLock(incoming())
+        && existsAfter(/databases/$(database)/documents/rsvps/$(request.auth.uid))
         && getAfter(/databases/$(database)/documents/rsvps/$(request.auth.uid)).data.addressHash == addressHash;
       allow update, delete: if false;
     }
@@ -253,6 +262,7 @@ service cloud.firestore {
       allow create: if isVerifiedUser()
         && isValidSeatId(seatId)
         && isValidSeatLock(incoming(), seatId)
+        && existsAfter(/databases/$(database)/documents/rsvps/$(request.auth.uid))
         && getAfter(/databases/$(database)/documents/rsvps/$(request.auth.uid)).data.phoneHash == incoming().phoneHash;
       allow update, delete: if false;
     }
@@ -266,7 +276,12 @@ service cloud.firestore {
         && isValidRsvp(incoming(), rsvpId)
         && existsAfter(/databases/$(database)/documents/rsvp_phones/$(incoming().phoneHash))
         && existsAfter(/databases/$(database)/documents/rsvp_names/$(incoming().nameHash))
-        && existsAfter(/databases/$(database)/documents/rsvp_addresses/$(incoming().addressHash));
+        && existsAfter(/databases/$(database)/documents/rsvp_addresses/$(incoming().addressHash))
+        && (incoming().companionHashes.size() < 1 || existsAfter(/databases/$(database)/documents/rsvp_names/$(incoming().companionHashes[0])))
+        && (incoming().companionHashes.size() < 2 || existsAfter(/databases/$(database)/documents/rsvp_names/$(incoming().companionHashes[1])))
+        && (incoming().kursiIds.size() < 1 || existsAfter(/databases/$(database)/documents/seats/$(incoming().kursiIds[0])))
+        && (incoming().kursiIds.size() < 2 || existsAfter(/databases/$(database)/documents/seats/$(incoming().kursiIds[1])))
+        && (incoming().kursiIds.size() < 3 || existsAfter(/databases/$(database)/documents/seats/$(incoming().kursiIds[2])));
       allow update, delete: if false;
     }
   }
