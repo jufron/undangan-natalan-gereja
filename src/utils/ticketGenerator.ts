@@ -1,5 +1,6 @@
 import QRCode from "qrcode";
 import { CONTENT } from "../config/content";
+import { EVENT } from "../config/event";
 import {
   CHURCH_LOGO_SRC,
   FALLBACK_CHURCH_LOGO_SRC,
@@ -13,6 +14,7 @@ export interface TicketSessionData {
   namaLengkap: string;
   nomorHp?: string;
   alamat?: string;
+  sumberUndangan?: string;
   jumlahPeserta: number;
   namaPendamping?: string[];
   kategoriTamu: "vip" | "reguler";
@@ -54,19 +56,21 @@ export function formatCompanionsSummary(session: TicketSessionData): string {
 }
 
 /**
- * Menyusun isi QR Code yang ringkas dan terstruktur agar cepat dipindai Google Camera:
- * Nama, Alamat, Nomor HP, Orang dibawa, Tipe tempat duduk, dan Nomor kursi.
+ * Menyusun isi QR Code super ringkas (hanya Nama, Yang diajak, Tipe Reguler/VIP, dan Posisi kursi)
+ * agar modul QR lebih besar dan cepat terbaca kamera saat registrasi.
  */
 export function buildTicketQrPayload(session: TicketSessionData): string {
   const tierLabel = session.kategoriTamu === "vip" ? "VIP" : "Reguler";
   const seats = getTicketSeatLabels(session);
-  const companionsText = formatCompanionsSummary(session);
+  const companions = Array.isArray(session.namaPendamping)
+    ? session.namaPendamping.map((name) => String(name).trim()).filter(Boolean)
+    : [];
+  const invitedText =
+    companions.length > 0 ? companions.join(", ") : "Tidak ada";
 
   return [
     `Nama: ${session.namaLengkap || "-"}`,
-    `Alamat: ${session.alamat || "-"}`,
-    `No. HP: ${session.nomorHp || "-"}`,
-    `Orang dibawa: ${companionsText}`,
+    `Yang diajak: ${invitedText}`,
     `Tipe: ${tierLabel}`,
     `Kursi: ${seats.length > 0 ? seats.join(" | ") : "-"}`,
   ].join("\n");
@@ -121,32 +125,41 @@ export async function generateTicketQrDataUrl(
   if (ctx && logoImg) {
     const centerX = canvas.width / 2;
     const centerY = canvas.height / 2;
-    const badgeSize = Math.round(canvas.width * 0.24);
-    const badgeX = Math.round(centerX - badgeSize / 2);
-    const badgeY = Math.round(centerY - badgeSize / 2);
-    const badgeRadius = Math.round(badgeSize * 0.18);
-
-    // Latar putih kotak membulat bersih di tengah QR agar modul QR sekitar tidak terganggu
-    // dan tulisan "gkkd bali" pada logo tetap utuh tanpa terpotong lingkaran
-    ctx.save();
-    drawRoundedRect(ctx, badgeX, badgeY, badgeSize, badgeSize, badgeRadius);
-    ctx.fillStyle = "#FFFFFF";
-    ctx.fill();
-    ctx.lineWidth = Math.max(2, Math.round(canvas.width * 0.005));
-    ctx.strokeStyle = "#E9E6EC";
-    ctx.stroke();
-    ctx.restore();
-
-    const pad = Math.round(badgeSize * 0.08);
-    const maxDrawSize = badgeSize - pad * 2;
+    const targetLogoBox = Math.round(canvas.width * 0.185);
     const scale = Math.min(
-      maxDrawSize / (logoImg.width || maxDrawSize),
-      maxDrawSize / (logoImg.height || maxDrawSize)
+      targetLogoBox / (logoImg.width || targetLogoBox),
+      targetLogoBox / (logoImg.height || targetLogoBox)
     );
-    const drawW = (logoImg.width || maxDrawSize) * scale;
-    const drawH = (logoImg.height || maxDrawSize) * scale;
-    const drawX = centerX - drawW / 2;
-    const drawY = centerY - drawH / 2;
+    const drawW = Math.max(1, Math.round((logoImg.width || targetLogoBox) * scale));
+    const drawH = Math.max(1, Math.round((logoImg.height || targetLogoBox) * scale));
+    const drawX = Math.round(centerX - drawW / 2);
+    const drawY = Math.round(centerY - drawH / 2);
+
+    // Buat siluet putih tipis mengikuti bentuk asli logo (tanpa kotak/border tempelan)
+    const haloCanvas = document.createElement("canvas");
+    haloCanvas.width = drawW;
+    haloCanvas.height = drawH;
+    const haloCtx = haloCanvas.getContext("2d");
+    if (haloCtx) {
+      haloCtx.drawImage(logoImg, 0, 0, drawW, drawH);
+      haloCtx.globalCompositeOperation = "source-in";
+      haloCtx.fillStyle = "#FFFFFF";
+      haloCtx.fillRect(0, 0, drawW, drawH);
+
+      const haloRadius = Math.max(3, Math.round(canvas.width * 0.008));
+      const steps = 12;
+      ctx.save();
+      for (let i = 0; i < steps; i += 1) {
+        const angle = (i / steps) * Math.PI * 2;
+        ctx.drawImage(
+          haloCanvas,
+          drawX + Math.cos(angle) * haloRadius,
+          drawY + Math.sin(angle) * haloRadius
+        );
+      }
+      ctx.drawImage(haloCanvas, drawX, drawY);
+      ctx.restore();
+    }
 
     ctx.drawImage(logoImg, drawX, drawY, drawW, drawH);
   }
@@ -199,6 +212,22 @@ function drawRoundedRect(
   ctx.closePath();
 }
 
+function formatSubmittedAtWita(isoString?: string): string {
+  if (!isoString) return "";
+  try {
+    return `${new Intl.DateTimeFormat("id-ID", {
+      timeZone: "Asia/Makassar",
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    }).format(new Date(isoString))} WITA`;
+  } catch {
+    return "";
+  }
+}
+
 /**
  * Merakit Undangan Digital lengkap berformat PNG resolusi tinggi untuk disimpan ke handphone.
  */
@@ -219,26 +248,74 @@ export async function renderTicketCardPngDataUrl(
   const code = getTicketRegistrationCode(session);
   const isVip = session.kategoriTamu === "vip";
   const tierDisplay = isVip ? "VIP" : "Reguler";
+  const guestCount = Number(session.jumlahPeserta) || 1;
   const companionsText = formatCompanionsSummary(session);
+  const locationText =
+    EVENT.locationName || CONTENT.details.cards.locationFallback;
+  const submittedText = formatSubmittedAtWita(session.submittedAt);
 
   tempCtx.font = "600 28px sans-serif";
   const detailEntries: Array<{ label: string; lines: string[]; highlight?: boolean }> = [
     {
-      label: "NAMA",
+      label: "ACARA",
+      lines: wrapCanvasText(tempCtx, EVENT.title, contentWidth),
+    },
+    {
+      label: "TANGGAL & WAKTU",
+      lines: wrapCanvasText(
+        tempCtx,
+        `${EVENT.dateLabel} · ${EVENT.timeLabel}`,
+        contentWidth
+      ),
+    },
+    {
+      label: "LOKASI",
+      lines: wrapCanvasText(tempCtx, locationText, contentWidth),
+    },
+    {
+      label: "NAMA LENGKAP",
       lines: wrapCanvasText(tempCtx, session.namaLengkap || "-", contentWidth),
+    },
+    ...(session.googleEmail
+      ? [
+          {
+            label: "AKUN GOOGLE",
+            lines: wrapCanvasText(tempCtx, session.googleEmail, contentWidth),
+          },
+        ]
+      : []),
+    {
+      label: "NOMOR HP",
+      lines: [session.nomorHp || "-"],
     },
     {
       label: "ALAMAT",
       lines: wrapCanvasText(tempCtx, session.alamat || "-", contentWidth),
     },
     {
-      label: "NOMOR HP",
-      lines: [session.nomorHp || "-"],
+      label: "JUMLAH PESERTA",
+      lines: [`${guestCount} orang`],
     },
     {
       label: "ORANG DIBAWA",
       lines: wrapCanvasText(tempCtx, companionsText, contentWidth),
     },
+    ...(session.sumberUndangan
+      ? [
+          {
+            label: "SUMBER UNDANGAN",
+            lines: [session.sumberUndangan],
+          },
+        ]
+      : []),
+    ...(submittedText
+      ? [
+          {
+            label: "WAKTU KONFIRMASI",
+            lines: [submittedText],
+          },
+        ]
+      : []),
     {
       label: "TIPE TEMPAT DUDUK",
       highlight: true,
@@ -259,14 +336,14 @@ export async function renderTicketCardPngDataUrl(
   // Hitung tinggi kanvas secara dinamis agar tidak ada teks terpotong
   let detailsHeight = 0;
   for (const entry of detailEntries) {
-    detailsHeight += 34 + entry.lines.length * 38 + 24;
+    detailsHeight += 34 + entry.lines.length * 38 + 20;
   }
 
   const headerHeight = 250;
-  const qrBlockHeight = 520;
+  const qrSectionHeight = 52 + 400 + 84 + 32 + 42;
   const noticeHeight = 180;
   const totalHeight =
-    headerHeight + 60 + qrBlockHeight + 36 + detailsHeight + 28 + noticeHeight + 60;
+    headerHeight + qrSectionHeight + detailsHeight + 16 + noticeHeight + 64;
 
   const canvas = document.createElement("canvas");
   canvas.width = width;
@@ -359,7 +436,7 @@ export async function renderTicketCardPngDataUrl(
       cursorY += 38;
     }
 
-    cursorY += 24;
+    cursorY += 20;
   }
 
   // Kotak pengingat wajib membawa undangan saat registrasi

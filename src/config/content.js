@@ -159,7 +159,7 @@ export const CONTENT = {
     downloadSuccessMessage:
       "Undangan Digital berhasil diunduh. Cek folder Unduhan atau Galeri di handphone Anda.",
     qrScanHint:
-      "Pindai QR Code di meja registrasi untuk melihat nama, alamat, nomor HP, orang dibawa, tipe, dan nomor kursi.",
+      "Pindai QR Code di meja registrasi untuk melihat nama, yang diajak, tipe (Reguler/VIP), dan posisi kursi.",
   },
   panitia: {
     kicker: "Panel Panitia",

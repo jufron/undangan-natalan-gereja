@@ -8,6 +8,7 @@ import {
   query,
   serverTimestamp,
   Timestamp,
+  where,
   writeBatch,
 } from "firebase/firestore";
 import { auth, db, handleFirestoreError, OperationType } from "./firebase.ts";
@@ -17,6 +18,12 @@ import {
   isSeatAllowedForTier,
   parseSeatId,
 } from "../utils/seats.ts";
+import {
+  appendCachedOccupiedSeats,
+  clearCheckedNoRsvp,
+  loadCachedOccupiedSeats,
+  saveCachedOccupiedSeats,
+} from "../utils/storage.js";
 
 const ALLOWED_SOURCES = new Set(["Teman", "Keluarga", "Gereja", "Media Sosial"]);
 const MAX_GUESTS = 3;
@@ -237,54 +244,13 @@ export async function submitRsvpToFirestore(payload: SubmitRsvpPayload) {
   const phoneLockRef = doc(db, "rsvp_phones", phoneHash);
   const rsvpRef = doc(db, "rsvps", uid);
 
-  // 1. Cek apakah akun Google ini sudah terdaftar (1 akun = 1 RSVP)
-  let existingRsvpSnap;
-  try {
-    existingRsvpSnap = await getDoc(rsvpRef);
-  } catch (error) {
-    handleFirestoreError(error, OperationType.GET, rsvpPath);
-  }
-
-  if (existingRsvpSnap.exists()) {
-    throw new AlreadyRegisteredError(
-      mapSnapshotToRecord(existingRsvpSnap.id, existingRsvpSnap.data())
-    );
-  }
-
-  // 2. Cek keunikan nomor HP lintas akun
-  let existingLockSnap;
-  try {
-    existingLockSnap = await getDoc(phoneLockRef);
-  } catch (error) {
-    handleFirestoreError(error, OperationType.GET, phoneLockPath);
-  }
-
-  if (existingLockSnap.exists()) {
-    throw new DuplicatePhoneError();
-  }
-
-  // 3. Cek seluruh kursi terpilih sebelum menulis batch
+  // Langsung jalankan atomic writeBatch (0 read pada kondisi normal):
+  // firestore.rules menjamin rsvps/{uid}, rsvp_phones/{phoneHash}, dan seats/{seatId} belum ada.
   const seatRefs = sanitized.kursiIds.map((seatId) => ({
     seatId,
     ref: doc(db, "seats", seatId),
     parsed: parseSeatId(seatId)!,
   }));
-
-  const occupiedBeforeCommit: string[] = [];
-  for (const item of seatRefs) {
-    try {
-      const seatSnap = await getDoc(item.ref);
-      if (seatSnap.exists()) {
-        occupiedBeforeCommit.push(item.seatId);
-      }
-    } catch (error) {
-      handleFirestoreError(error, OperationType.GET, `seats/${item.seatId}`);
-    }
-  }
-
-  if (occupiedBeforeCommit.length > 0) {
-    throw new SeatOccupiedError(occupiedBeforeCommit);
-  }
 
   const batch = writeBatch(db);
   batch.set(phoneLockRef, {
@@ -314,11 +280,14 @@ export async function submitRsvpToFirestore(payload: SubmitRsvpPayload) {
 
   try {
     await batch.commit();
+    clearCheckedNoRsvp(uid);
+    appendCachedOccupiedSeats(sanitized.kategoriTamu, sanitized.kursiIds);
   } catch (error) {
-    // Antisipasi race condition akun, nomor HP, atau kursi di milidetik bersamaan
+    // Hanya saat batch ditolak barulah cek penyebab pastinya (akun, HP, atau kursi bentrok)
     try {
       const recheckRsvp = await getDoc(rsvpRef);
       if (recheckRsvp.exists()) {
+        clearCheckedNoRsvp(uid);
         throw new AlreadyRegisteredError(
           mapSnapshotToRecord(recheckRsvp.id, recheckRsvp.data())
         );
@@ -335,6 +304,7 @@ export async function submitRsvpToFirestore(payload: SubmitRsvpPayload) {
         }
       }
       if (newlyOccupied.length > 0) {
+        appendCachedOccupiedSeats(sanitized.kategoriTamu, newlyOccupied);
         throw new SeatOccupiedError(newlyOccupied);
       }
     } catch (recheckError) {
@@ -355,6 +325,48 @@ export async function submitRsvpToFirestore(payload: SubmitRsvpPayload) {
     googleEmail,
     ...sanitized,
   };
+}
+
+/**
+ * Mengambil kursi terisi hanya untuk zona tier aktif (VIP atau Reguler) dengan cache sessionStorage
+ * 60 detik sehingga tidak memakai listener real-time onSnapshot yang boros kuota read.
+ */
+export async function fetchOccupiedSeatsOnce(
+  tier: GuestTier,
+  options?: { forceRefresh?: boolean }
+): Promise<Map<string, { tier: GuestTier }>> {
+  const safeTier: GuestTier = tier === "vip" ? "vip" : "reguler";
+
+  if (!options?.forceRefresh) {
+    const cachedSeatIds = loadCachedOccupiedSeats(safeTier);
+    if (cachedSeatIds) {
+      const cachedMap = new Map<string, { tier: GuestTier }>();
+      for (const seatId of cachedSeatIds) {
+        cachedMap.set(seatId, { tier: safeTier });
+      }
+      return cachedMap;
+    }
+  }
+
+  const seatsPath = "seats";
+  const seatsQuery = query(
+    collection(db, seatsPath),
+    where("tier", "==", safeTier)
+  );
+
+  try {
+    const snapshot = await getDocs(seatsQuery);
+    const occupied = new Map<string, { tier: GuestTier }>();
+    const seatIds: string[] = [];
+    for (const docSnap of snapshot.docs) {
+      occupied.set(docSnap.id, { tier: safeTier });
+      seatIds.push(docSnap.id);
+    }
+    saveCachedOccupiedSeats(safeTier, seatIds);
+    return occupied;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, seatsPath);
+  }
 }
 
 export function subscribeOccupiedSeats(

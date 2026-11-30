@@ -30,6 +30,7 @@ export function loadGuestSession() {
       namaLengkap,
       nomorHp: parsed.nomorHp ? String(parsed.nomorHp) : "",
       alamat: parsed.alamat ? String(parsed.alamat) : "",
+      sumberUndangan: parsed.sumberUndangan ? String(parsed.sumberUndangan) : "",
       jumlahPeserta: Number(parsed.jumlahPeserta) || 1,
       namaPendamping: Array.isArray(parsed.namaPendamping)
         ? parsed.namaPendamping.map((item) => String(item))
@@ -58,6 +59,7 @@ export function saveGuestSession({
   namaLengkap,
   nomorHp = "",
   alamat = "",
+  sumberUndangan = "",
   jumlahPeserta,
   namaPendamping = [],
   kategoriTamu = "reguler",
@@ -77,6 +79,7 @@ export function saveGuestSession({
     namaLengkap: cleanName,
     nomorHp: String(nomorHp || "").trim(),
     alamat: String(alamat || "").trim(),
+    sumberUndangan: String(sumberUndangan || "").trim(),
     jumlahPeserta: Number(jumlahPeserta) || 1,
     namaPendamping: Array.isArray(namaPendamping)
       ? namaPendamping.map((item) => String(item).trim()).filter(Boolean)
@@ -112,5 +115,152 @@ export function clearGuestSession() {
     window.localStorage.removeItem(STORAGE_KEY);
   } catch {
     // Abaikan jika localStorage tidak tersedia
+  }
+}
+
+const NO_RSVP_CHECK_PREFIX = "natal_2026_no_rsvp_";
+const SEATS_CACHE_PREFIX = "natal_2026_seats_cache_";
+const PANITIA_CACHE_PREFIX = "natal_2026_panitia_cache_";
+
+const NO_RSVP_TTL_MS = 5 * 60 * 1000; // 5 menit
+const SEATS_CACHE_TTL_MS = 60 * 1000; // 60 detik
+const PANITIA_CACHE_TTL_MS = 2 * 60 * 1000; // 2 menit
+
+export function hasCheckedNoRsvp(uid) {
+  if (typeof window === "undefined" || !uid) return false;
+  try {
+    const raw = window.sessionStorage.getItem(`${NO_RSVP_CHECK_PREFIX}${uid}`);
+    if (!raw) return false;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed.ts !== "number") return false;
+    return Date.now() - parsed.ts < NO_RSVP_TTL_MS;
+  } catch {
+    return false;
+  }
+}
+
+export function markCheckedNoRsvp(uid) {
+  if (typeof window === "undefined" || !uid) return;
+  try {
+    window.sessionStorage.setItem(
+      `${NO_RSVP_CHECK_PREFIX}${uid}`,
+      JSON.stringify({ ts: Date.now() })
+    );
+  } catch {
+    // Abaikan jika sessionStorage tidak tersedia
+  }
+}
+
+export function clearCheckedNoRsvp(uid) {
+  if (typeof window === "undefined" || !uid) return;
+  try {
+    window.sessionStorage.removeItem(`${NO_RSVP_CHECK_PREFIX}${uid}`);
+  } catch {
+    // Abaikan
+  }
+}
+
+export function loadCachedOccupiedSeats(tier) {
+  if (typeof window === "undefined" || !tier) return null;
+  try {
+    const raw = window.sessionStorage.getItem(`${SEATS_CACHE_PREFIX}${tier}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (
+      !parsed ||
+      typeof parsed.ts !== "number" ||
+      !Array.isArray(parsed.seatIds)
+    ) {
+      return null;
+    }
+    if (Date.now() - parsed.ts >= SEATS_CACHE_TTL_MS) {
+      return null;
+    }
+    return parsed.seatIds.map((id) => String(id));
+  } catch {
+    return null;
+  }
+}
+
+export function saveCachedOccupiedSeats(tier, seatIds) {
+  if (typeof window === "undefined" || !tier || !Array.isArray(seatIds)) return;
+  try {
+    window.sessionStorage.setItem(
+      `${SEATS_CACHE_PREFIX}${tier}`,
+      JSON.stringify({
+        ts: Date.now(),
+        seatIds: Array.from(new Set(seatIds.map((id) => String(id)))),
+      })
+    );
+  } catch {
+    // Abaikan
+  }
+}
+
+export function appendCachedOccupiedSeats(tier, newSeatIds) {
+  if (typeof window === "undefined" || !tier || !Array.isArray(newSeatIds)) return;
+  try {
+    const existing = loadCachedOccupiedSeats(tier);
+    if (!existing) return;
+    saveCachedOccupiedSeats(tier, [...existing, ...newSeatIds]);
+  } catch {
+    // Abaikan
+  }
+}
+
+export function clearCachedOccupiedSeats(tier) {
+  if (typeof window === "undefined") return;
+  try {
+    if (tier) {
+      window.sessionStorage.removeItem(`${SEATS_CACHE_PREFIX}${tier}`);
+    } else {
+      window.sessionStorage.removeItem(`${SEATS_CACHE_PREFIX}vip`);
+      window.sessionStorage.removeItem(`${SEATS_CACHE_PREFIX}reguler`);
+    }
+  } catch {
+    // Abaikan
+  }
+}
+
+export function loadCachedPanitiaRsvps(uid) {
+  if (typeof window === "undefined" || !uid) return null;
+  try {
+    const raw = window.sessionStorage.getItem(`${PANITIA_CACHE_PREFIX}${uid}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (
+      !parsed ||
+      typeof parsed.ts !== "number" ||
+      !Array.isArray(parsed.rows)
+    ) {
+      return null;
+    }
+    if (Date.now() - parsed.ts >= PANITIA_CACHE_TTL_MS) {
+      return null;
+    }
+    return parsed.rows;
+  } catch {
+    return null;
+  }
+}
+
+export function saveCachedPanitiaRsvps(uid, rows) {
+  if (typeof window === "undefined" || !uid || !Array.isArray(rows)) return;
+  try {
+    window.sessionStorage.setItem(
+      `${PANITIA_CACHE_PREFIX}${uid}`,
+      JSON.stringify({ ts: Date.now(), rows })
+    );
+  } catch {
+    // Abaikan
+  }
+}
+
+export function clearCachedPanitiaRsvps(uid) {
+  if (typeof window === "undefined" || !uid) return;
+  try {
+    window.sessionStorage.removeItem(`${PANITIA_CACHE_PREFIX}${uid}`);
+  } catch {
+    // Abaikan
   }
 }

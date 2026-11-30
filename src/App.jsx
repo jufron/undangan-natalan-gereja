@@ -4,8 +4,11 @@ import { auth } from "./lib/firebase";
 import { fetchGuestRsvpByUid } from "./lib/rsvpService";
 import { getGuestTierFromUrl } from "./utils/seats";
 import {
+  clearCheckedNoRsvp,
   clearGuestSession,
+  hasCheckedNoRsvp,
   loadGuestSession,
+  markCheckedNoRsvp,
   saveGuestSession,
 } from "./utils/storage";
 import WelcomeGate from "./components/WelcomeGate";
@@ -72,6 +75,11 @@ export default function App() {
         return;
       }
 
+      if (hasCheckedNoRsvp(currentUser.uid)) {
+        setCheckingRsvp(false);
+        return;
+      }
+
       // Cek apakah akun Google ini sudah terdaftar di Firestore untuk pemulihan otomatis
       setCheckingRsvp(true);
       try {
@@ -79,12 +87,14 @@ export default function App() {
         if (cancelled) return;
 
         if (existingRecord) {
+          clearCheckedNoRsvp(currentUser.uid);
           const restored = saveGuestSession({
             uid: currentUser.uid,
             googleEmail: existingRecord.googleEmail || currentUser.email || "",
             namaLengkap: existingRecord.namaLengkap,
             nomorHp: existingRecord.nomorHp,
             alamat: existingRecord.alamat,
+            sumberUndangan: existingRecord.sumberUndangan,
             jumlahPeserta: existingRecord.jumlahPeserta,
             namaPendamping: existingRecord.namaPendamping,
             kategoriTamu: existingRecord.kategoriTamu,
@@ -95,9 +105,12 @@ export default function App() {
           });
           setSession(restored);
           setStage("unlocked");
-        } else if (localSession?.uid && localSession.uid !== currentUser.uid) {
-          clearGuestSession();
-          setSession(null);
+        } else {
+          markCheckedNoRsvp(currentUser.uid);
+          if (localSession?.uid && localSession.uid !== currentUser.uid) {
+            clearGuestSession();
+            setSession(null);
+          }
         }
       } catch {
         // Biarkan pengguna tetap dapat melihat halaman atau mencoba ulang
@@ -131,12 +144,15 @@ export default function App() {
   }
 
   function handleUnlock(payload) {
+    const uid = payload.uid || authUser?.uid || "";
+    clearCheckedNoRsvp(uid);
     const saved = saveGuestSession({
-      uid: payload.uid || authUser?.uid || "",
+      uid,
       googleEmail: payload.googleEmail || authUser?.email || "",
       namaLengkap: payload.namaLengkap,
       nomorHp: payload.nomorHp || "",
       alamat: payload.alamat || "",
+      sumberUndangan: payload.sumberUndangan || "",
       jumlahPeserta: payload.jumlahPeserta,
       namaPendamping: payload.namaPendamping || [],
       kategoriTamu: payload.kategoriTamu,
@@ -151,6 +167,7 @@ export default function App() {
   }
 
   async function handleSwitchGoogleAccount() {
+    clearCheckedNoRsvp(authUser?.uid || "");
     await signOut(auth);
     clearGuestSession();
     setSession(null);
@@ -158,6 +175,7 @@ export default function App() {
   }
 
   async function handleGuestSignOut() {
+    clearCheckedNoRsvp(authUser?.uid || "");
     await signOut(auth);
     clearGuestSession();
     setSession(null);

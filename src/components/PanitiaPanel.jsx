@@ -15,8 +15,12 @@ import { auth, googleAuthProvider } from "../lib/firebase";
 import {
   buildRsvpSummary,
   fetchPanitiaRsvpsOnce,
-  subscribePanitiaRsvps,
 } from "../lib/rsvpService";
+import {
+  clearCachedPanitiaRsvps,
+  loadCachedPanitiaRsvps,
+  saveCachedPanitiaRsvps,
+} from "../utils/storage";
 import {
   buildInvitationLink,
   TOTAL_REGULAR_SEATS,
@@ -91,6 +95,7 @@ export default function PanitiaPanel({ onBack }) {
     try {
       const rows = await fetchPanitiaRsvpsOnce();
       setGuests(rows);
+      saveCachedPanitiaRsvps(user.uid, rows);
     } catch (err) {
       setDataError(formatPanitiaLoadError(err));
     } finally {
@@ -99,14 +104,10 @@ export default function PanitiaPanel({ onBack }) {
   }, [user]);
 
   useEffect(() => {
-    let unsubscribeSnapshot = null;
+    let cancelled = false;
 
-    const unsubscribeAuth = onAuthStateChanged(auth, (currentUser) => {
-      if (unsubscribeSnapshot) {
-        unsubscribeSnapshot();
-        unsubscribeSnapshot = null;
-      }
-
+    const unsubscribeAuth = onAuthStateChanged(auth, async (currentUser) => {
+      if (cancelled) return;
       setUser(currentUser);
       setAuthReady(true);
 
@@ -117,26 +118,34 @@ export default function PanitiaPanel({ onBack }) {
         return;
       }
 
+      const cachedRows = loadCachedPanitiaRsvps(currentUser.uid);
+      if (cachedRows) {
+        setGuests(cachedRows);
+        setDataError("");
+        setLoadingData(false);
+        return;
+      }
+
       setLoadingData(true);
       setDataError("");
-      unsubscribeSnapshot = subscribePanitiaRsvps(
-        (rows) => {
-          setGuests(rows);
-          setDataError("");
-          setLoadingData(false);
-        },
-        (err) => {
-          setGuests([]);
-          setDataError(formatPanitiaLoadError(err));
+      try {
+        const rows = await fetchPanitiaRsvpsOnce();
+        if (cancelled) return;
+        setGuests(rows);
+        saveCachedPanitiaRsvps(currentUser.uid, rows);
+      } catch (err) {
+        if (cancelled) return;
+        setGuests([]);
+        setDataError(formatPanitiaLoadError(err));
+      } finally {
+        if (!cancelled) {
           setLoadingData(false);
         }
-      );
+      }
     });
 
     return () => {
-      if (unsubscribeSnapshot) {
-        unsubscribeSnapshot();
-      }
+      cancelled = true;
       unsubscribeAuth();
     };
   }, []);
@@ -154,6 +163,7 @@ export default function PanitiaPanel({ onBack }) {
   }
 
   async function handleSignOut() {
+    clearCachedPanitiaRsvps(user?.uid || "");
     await signOut(auth);
     setGuests([]);
     setDataError("");

@@ -1,11 +1,35 @@
 import { initializeApp } from "firebase/app";
 import { getAuth, GoogleAuthProvider } from "firebase/auth";
-import { doc, getDocFromServer, getFirestore } from "firebase/firestore";
+import {
+  doc,
+  Firestore,
+  getDocFromServer,
+  getFirestore,
+  initializeFirestore,
+  persistentLocalCache,
+  persistentMultipleTabManager,
+} from "firebase/firestore";
 import firebaseConfig from "../../firebase-applet-config.json";
 
 const app = initializeApp(firebaseConfig);
 
-export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+function createFirestoreInstance(): Firestore {
+  try {
+    return initializeFirestore(
+      app,
+      {
+        localCache: persistentLocalCache({
+          tabManager: persistentMultipleTabManager(),
+        }),
+      },
+      firebaseConfig.firestoreDatabaseId
+    );
+  } catch {
+    return getFirestore(app, firebaseConfig.firestoreDatabaseId);
+  }
+}
+
+export const db = createFirestoreInstance();
 export const auth = getAuth(app);
 export const googleAuthProvider = new GoogleAuthProvider();
 
@@ -61,9 +85,40 @@ export function handleFirestoreError(
   throw new Error(JSON.stringify(errInfo));
 }
 
+const CONN_CHECKED_KEY = "natal_2026_fb_conn_ok";
+const RSVP_LOCAL_SESSION_KEY = "natal_bersama_2026_rsvp_session";
+
 async function testConnection() {
+  if (typeof window !== "undefined") {
+    try {
+      if (window.sessionStorage.getItem(CONN_CHECKED_KEY) === "1") {
+        return;
+      }
+      // Jika tamu sudah memiliki Undangan Digital tersimpan di localStorage dan bukan mode panitia,
+      // tidak perlu melakukan read ekstra ke Firestore saat membuka halaman.
+      const isPanitia =
+        new URLSearchParams(window.location.search).get("panitia") === "1";
+      const localRaw = window.localStorage.getItem(RSVP_LOCAL_SESSION_KEY);
+      if (!isPanitia && localRaw) {
+        const parsed = JSON.parse(localRaw);
+        if (parsed?.unlocked === true && parsed?.namaLengkap) {
+          return;
+        }
+      }
+    } catch {
+      // Lanjutkan pengecekan koneksi standar jika storage diblokir
+    }
+  }
+
   try {
     await getDocFromServer(doc(db, "test", "connection"));
+    if (typeof window !== "undefined") {
+      try {
+        window.sessionStorage.setItem(CONN_CHECKED_KEY, "1");
+      } catch {
+        // Abaikan
+      }
+    }
   } catch (error) {
     if (
       error instanceof Error &&

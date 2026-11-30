@@ -8,9 +8,9 @@ import {
   AlreadyRegisteredError,
   AuthRequiredError,
   DuplicatePhoneError,
+  fetchOccupiedSeatsOnce,
   SeatOccupiedError,
   submitRsvpToFirestore,
-  subscribeOccupiedSeats,
 } from "../lib/rsvpService";
 import SeatMapPicker from "./SeatMapPicker";
 
@@ -43,6 +43,7 @@ export default function RsvpForm({
   const [submitError, setSubmitError] = useState("");
   const [occupiedSeats, setOccupiedSeats] = useState(() => new Map());
   const [loadingSeats, setLoadingSeats] = useState(true);
+  const [refreshingSeats, setRefreshingSeats] = useState(false);
 
   const namaRef = useRef(null);
   const hpRef = useRef(null);
@@ -52,38 +53,62 @@ export default function RsvpForm({
   const companionRefs = useRef([]);
   const seatSectionRef = useRef(null);
 
+  function applyOccupiedSeatMap(occupiedMap) {
+    setOccupiedSeats(occupiedMap);
+    setForm((prev) => {
+      const conflicting = prev.kursiIds.filter((id) => occupiedMap.has(id));
+      if (conflicting.length === 0) return prev;
+      const remaining = prev.kursiIds.filter((id) => !occupiedMap.has(id));
+      setSubmitError(
+        `Kursi ${conflicting
+          .map((id) => formatSeatLabel(id))
+          .join(", ")} baru saja dipesan tamu lain. Silakan pilih kursi pengganti.`
+      );
+      return { ...prev, kursiIds: remaining };
+    });
+  }
+
   useEffect(() => {
+    let cancelled = false;
     if (!authUser?.uid) {
       setLoadingSeats(false);
       return;
     }
 
     setLoadingSeats(true);
-    const unsubscribe = subscribeOccupiedSeats(
-      (occupiedMap) => {
-        setOccupiedSeats(occupiedMap);
-        setLoadingSeats(false);
+    fetchOccupiedSeatsOnce(kategoriTamu)
+      .then((occupiedMap) => {
+        if (cancelled) return;
+        applyOccupiedSeatMap(occupiedMap);
+      })
+      .catch(() => {
+        // Biarkan pengguna mencoba memuat ulang lewat tombol Perbarui Kursi
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setLoadingSeats(false);
+        }
+      });
 
-        // Lepas kursi yang baru saja diambil tamu lain secara real-time
-        setForm((prev) => {
-          const conflicting = prev.kursiIds.filter((id) => occupiedMap.has(id));
-          if (conflicting.length === 0) return prev;
-          const remaining = prev.kursiIds.filter((id) => !occupiedMap.has(id));
-          setSubmitError(
-            `Kursi ${conflicting
-              .map((id) => formatSeatLabel(id))
-              .join(", ")} baru saja dipesan tamu lain. Silakan pilih kursi pengganti.`
-          );
-          return { ...prev, kursiIds: remaining };
-        });
-      },
-      () => {
-        setLoadingSeats(false);
-      }
-    );
+    return () => {
+      cancelled = true;
+    };
+  }, [authUser?.uid, kategoriTamu]);
 
-    return () => unsubscribe();
-  }, [authUser?.uid]);
+  async function handleRefreshSeats() {
+    if (!authUser?.uid || refreshingSeats) return;
+    setRefreshingSeats(true);
+    try {
+      const occupiedMap = await fetchOccupiedSeatsOnce(kategoriTamu, {
+        forceRefresh: true,
+      });
+      applyOccupiedSeatMap(occupiedMap);
+    } catch {
+      // Abaikan jika offline sementara
+    } finally {
+      setRefreshingSeats(false);
+    }
+  }
 
   function clearFieldError(field) {
     setErrors((prev) => {
@@ -239,6 +264,13 @@ export default function RsvpForm({
       }
 
       if (error instanceof SeatOccupiedError) {
+        setOccupiedSeats((prev) => {
+          const next = new Map(prev);
+          for (const id of error.occupiedSeatIds) {
+            next.set(id, { tier: kategoriTamu });
+          }
+          return next;
+        });
         setForm((prev) => ({
           ...prev,
           kursiIds: prev.kursiIds.filter(
@@ -583,6 +615,8 @@ export default function RsvpForm({
           }}
           occupiedSeats={occupiedSeats}
           loadingSeats={loadingSeats}
+          refreshingSeats={refreshingSeats}
+          onRefreshSeats={handleRefreshSeats}
           error={errors.kursiIds}
         />
       </div>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { CheckCircle2, Download, Loader2, LogOut, Smartphone } from "lucide-react";
 import { CONTENT } from "../config/content";
+import { EVENT } from "../config/event";
 import {
   buildSafeTicketFilename,
   formatCompanionsSummary,
@@ -13,15 +14,33 @@ import {
 import LogoMark from "./LogoMark";
 import Reveal from "./Reveal";
 
+function formatSubmittedAtWita(isoString) {
+  if (!isoString) return "";
+  try {
+    return `${new Intl.DateTimeFormat("id-ID", {
+      timeZone: "Asia/Makassar",
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    }).format(new Date(isoString))} WITA`;
+  } catch {
+    return "";
+  }
+}
+
 /**
  * Menampilkan ringkasan konfirmasi kehadiran serta kartu Undangan Digital ber-QR Code
- * dengan logo gereja di tengah, rincian ringkas, dan pengingat wajib membawa undangan.
+ * dengan logo gereja di tengah, rincian lengkap e-ticket, dan pengingat wajib membawa undangan.
  */
 export default function RsvpSummarySection({ session, onSignOut }) {
   const guestName = session?.namaLengkap || "";
   const guestCount = session?.jumlahPeserta || 1;
   const address = session?.alamat || "";
   const phone = session?.nomorHp || "";
+  const sourceInfo = session?.sumberUndangan || "";
+  const submittedText = formatSubmittedAtWita(session?.submittedAt);
   const isVip = session?.kategoriTamu === "vip";
   const tierValue = isVip ? "VIP" : "Reguler";
   const googleEmail = session?.googleEmail || "";
@@ -210,11 +229,32 @@ export default function RsvpSummarySection({ session, onSignOut }) {
               </p>
             </div>
 
-            {/* Kolom kanan: Rincian ringkas sesuai isi QR + tombol unduh */}
+            {/* Kolom kanan: Rincian lengkap e-ticket + tombol unduh */}
             <div className="md:col-span-7 space-y-5">
               <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4 text-sm border-b border-[#E9E6EC] pb-5">
+                <div className="sm:col-span-2">
+                  <dt className="text-xs text-[#6B5B75]">Acara</dt>
+                  <dd className="font-semibold text-[#0A0010] mt-0.5">
+                    {EVENT.title}
+                  </dd>
+                </div>
+
                 <div>
-                  <dt className="text-xs text-[#6B5B75]">Nama</dt>
+                  <dt className="text-xs text-[#6B5B75]">Tanggal & Waktu</dt>
+                  <dd className="font-medium text-[#1A0B22] mt-0.5">
+                    {EVENT.dateLabel} · {EVENT.timeLabel}
+                  </dd>
+                </div>
+
+                <div>
+                  <dt className="text-xs text-[#6B5B75]">Lokasi</dt>
+                  <dd className="font-medium text-[#1A0B22] mt-0.5">
+                    {EVENT.locationName || CONTENT.details.cards.locationFallback}
+                  </dd>
+                </div>
+
+                <div>
+                  <dt className="text-xs text-[#6B5B75]">Nama Lengkap</dt>
                   <dd className="font-semibold text-[#0A0010] mt-0.5">{guestName}</dd>
                 </div>
 
@@ -229,6 +269,15 @@ export default function RsvpSummarySection({ session, onSignOut }) {
                   </dd>
                 </div>
 
+                {googleEmail && (
+                  <div className="sm:col-span-2">
+                    <dt className="text-xs text-[#6B5B75]">Akun Google</dt>
+                    <dd className="font-medium text-[#1A0B22] break-all mt-0.5">
+                      {googleEmail}
+                    </dd>
+                  </div>
+                )}
+
                 <div>
                   <dt className="text-xs text-[#6B5B75]">Nomor HP</dt>
                   <dd className="font-medium text-[#1A0B22] tabular-nums mt-0.5">
@@ -237,6 +286,13 @@ export default function RsvpSummarySection({ session, onSignOut }) {
                 </div>
 
                 <div>
+                  <dt className="text-xs text-[#6B5B75]">Jumlah Peserta</dt>
+                  <dd className="font-medium text-[#1A0B22] tabular-nums mt-0.5">
+                    {guestCount} orang
+                  </dd>
+                </div>
+
+                <div className="sm:col-span-2">
                   <dt className="text-xs text-[#6B5B75]">Orang Dibawa</dt>
                   <dd className="font-medium text-[#1A0B22] mt-0.5">
                     {companionsSummary}
@@ -249,6 +305,24 @@ export default function RsvpSummarySection({ session, onSignOut }) {
                     {address || "-"}
                   </dd>
                 </div>
+
+                {sourceInfo && (
+                  <div>
+                    <dt className="text-xs text-[#6B5B75]">Sumber Undangan</dt>
+                    <dd className="font-medium text-[#1A0B22] mt-0.5">
+                      {sourceInfo}
+                    </dd>
+                  </div>
+                )}
+
+                {submittedText && (
+                  <div>
+                    <dt className="text-xs text-[#6B5B75]">Waktu Konfirmasi</dt>
+                    <dd className="font-medium text-[#1A0B22] tabular-nums mt-0.5">
+                      {submittedText}
+                    </dd>
+                  </div>
+                )}
 
                 <div className="sm:col-span-2">
                   <dt className="text-xs text-[#6B5B75]">Nomor Kursi</dt>

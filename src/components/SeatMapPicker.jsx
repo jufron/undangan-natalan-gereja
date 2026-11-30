@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Check, Loader2, X } from "lucide-react";
+import { Check, Loader2, RefreshCw, X } from "lucide-react";
 import { CONTENT } from "../config/content";
 import {
   COLS_PER_ROW,
@@ -26,6 +26,8 @@ export default function SeatMapPicker({
   onChange,
   occupiedSeats,
   loadingSeats,
+  refreshingSeats = false,
+  onRefreshSeats = null,
   error,
 }) {
   const [activeWing, setActiveWing] = useState("kiri");
@@ -107,10 +109,26 @@ export default function SeatMapPicker({
           </p>
         </div>
 
-        <div className="flex items-center gap-4 shrink-0">
+        <div className="flex flex-wrap items-center gap-3 shrink-0">
           <span className="text-sm font-semibold text-[#0A0010] tabular-nums">
             Kursi dipilih: {selectedSeatIds.length} / {targetCount}
           </span>
+          {onRefreshSeats && (
+            <button
+              type="button"
+              onClick={onRefreshSeats}
+              disabled={loadingSeats || refreshingSeats}
+              className="min-h-[44px] px-3 py-1.5 rounded-lg border border-[#D5CEDB] bg-white hover:border-[#8A00B8] text-xs font-semibold text-[#1A0B22] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap disabled:opacity-55 cursor-pointer"
+            >
+              <RefreshCw
+                className={`w-3.5 h-3.5 shrink-0 ${
+                  refreshingSeats ? "animate-spin" : ""
+                }`}
+                aria-hidden="true"
+              />
+              <span>{refreshingSeats ? "Memuat..." : "Perbarui Kursi"}</span>
+            </button>
+          )}
           {selectedSeatIds.length > 0 && (
             <button
               type="button"
