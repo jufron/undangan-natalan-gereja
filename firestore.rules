@@ -70,22 +70,99 @@ service cloud.firestore {
       return data.keys().hasAll(['tier', 'side', 'row', 'col', 'phoneHash', 'uid', 'createdAt'])
         && data.keys().hasOnly(['tier', 'side', 'row', 'col', 'phoneHash', 'uid', 'createdAt'])
         && data.tier is string
-        && data.tier in ['vip', 'reguler']
+        && data.tier == 'reguler'
         && data.side is string
         && data.side in ['kiri', 'kanan']
         && data.row is int
-        && data.row >= 1
+        && data.row >= 3
         && data.row <= 15
         && data.col is int
         && data.col >= 1
         && data.col <= 10
-        && ((data.tier == 'vip' && data.row <= 2) || (data.tier == 'reguler' && data.row >= 3))
         && ((data.side == 'kiri' && seatId.matches('^KIRI-.*')) || (data.side == 'kanan' && seatId.matches('^KANAN-.*')))
         && isSeatMatchesTier(seatId, data.tier)
         && isValidHashId(data.phoneHash)
         && isValidUid(data.uid)
         && data.uid == request.auth.uid
         && data.createdAt == request.time;
+    }
+
+    function isValidRegulerPartyAndSeats(data) {
+      return data.kategoriTamu == 'reguler'
+        && data.jumlahPeserta is int
+        && data.jumlahPeserta >= 1
+        && data.jumlahPeserta <= 3
+        && data.namaPendamping is list
+        && data.namaPendamping.size() == data.jumlahPeserta - 1
+        && data.namaPendamping.size() <= 2
+        && data.companionHashes is list
+        && data.companionHashes.size() == data.namaPendamping.size()
+        && data.companionHashes.size() <= 2
+        && (data.namaPendamping.size() < 1 || (
+          isValidPersonName(data.namaPendamping[0])
+          && isValidHashId(data.companionHashes[0])
+          && data.companionHashes[0] != data.nameHash
+        ))
+        && (data.namaPendamping.size() < 2 || (
+          isValidPersonName(data.namaPendamping[1])
+          && isValidHashId(data.companionHashes[1])
+          && data.companionHashes[1] != data.nameHash
+          && data.companionHashes[0] != data.companionHashes[1]
+        ))
+        && data.kursiIds is list
+        && data.kursiIds.size() == data.jumlahPeserta
+        && data.kursiIds.size() <= 3
+        && (data.kursiIds.size() < 1 || (
+          isValidSeatId(data.kursiIds[0])
+          && isSeatMatchesTier(data.kursiIds[0], 'reguler')
+        ))
+        && (data.kursiIds.size() < 2 || (
+          isValidSeatId(data.kursiIds[1])
+          && isSeatMatchesTier(data.kursiIds[1], 'reguler')
+          && data.kursiIds[0] != data.kursiIds[1]
+        ))
+        && (data.kursiIds.size() < 3 || (
+          isValidSeatId(data.kursiIds[2])
+          && isSeatMatchesTier(data.kursiIds[2], 'reguler')
+          && data.kursiIds[0] != data.kursiIds[2]
+          && data.kursiIds[1] != data.kursiIds[2]
+        ))
+        && data.kursiLabels is list
+        && data.kursiLabels.size() == data.jumlahPeserta
+        && data.kursiLabels.size() <= 3
+        && (data.kursiLabels.size() < 1 || (
+          data.kursiLabels[0] is string
+          && data.kursiLabels[0].size() >= 3
+          && data.kursiLabels[0].size() <= 60
+        ))
+        && (data.kursiLabels.size() < 2 || (
+          data.kursiLabels[1] is string
+          && data.kursiLabels[1].size() >= 3
+          && data.kursiLabels[1].size() <= 60
+        ))
+        && (data.kursiLabels.size() < 3 || (
+          data.kursiLabels[2] is string
+          && data.kursiLabels[2].size() >= 3
+          && data.kursiLabels[2].size() <= 60
+        ));
+    }
+
+    function isValidVipPartyNoSeats(data) {
+      return data.kategoriTamu == 'vip'
+        && data.jumlahPeserta is int
+        && data.jumlahPeserta >= 1
+        && data.jumlahPeserta <= 100
+        && data.namaPendamping is list
+        && data.namaPendamping.size() == data.jumlahPeserta - 1
+        && data.namaPendamping.size() <= 99
+        && (data.namaPendamping.size() < 1 || isValidPersonName(data.namaPendamping[0]))
+        && (data.namaPendamping.size() < 2 || isValidPersonName(data.namaPendamping[1]))
+        && data.companionHashes is list
+        && data.companionHashes.size() == 0
+        && data.kursiIds is list
+        && data.kursiIds.size() == 0
+        && data.kursiLabels is list
+        && data.kursiLabels.size() == 0;
     }
 
     function isValidRsvp(data, rsvpId) {
@@ -153,64 +230,9 @@ service cloud.firestore {
         && isValidHashId(data.addressHash)
         && data.sumberUndangan is string
         && data.sumberUndangan in ['Teman', 'Keluarga', 'Gereja', 'Media Sosial']
-        && data.jumlahPeserta is int
-        && data.jumlahPeserta >= 1
-        && data.jumlahPeserta <= 3
-        && data.namaPendamping is list
-        && data.namaPendamping.size() == data.jumlahPeserta - 1
-        && data.namaPendamping.size() <= 2
-        && data.companionHashes is list
-        && data.companionHashes.size() == data.namaPendamping.size()
-        && data.companionHashes.size() <= 2
-        && (data.namaPendamping.size() < 1 || (
-          isValidPersonName(data.namaPendamping[0])
-          && isValidHashId(data.companionHashes[0])
-          && data.companionHashes[0] != data.nameHash
-        ))
-        && (data.namaPendamping.size() < 2 || (
-          isValidPersonName(data.namaPendamping[1])
-          && isValidHashId(data.companionHashes[1])
-          && data.companionHashes[1] != data.nameHash
-          && data.companionHashes[0] != data.companionHashes[1]
-        ))
         && data.kategoriTamu is string
         && data.kategoriTamu in ['vip', 'reguler']
-        && data.kursiIds is list
-        && data.kursiIds.size() == data.jumlahPeserta
-        && data.kursiIds.size() <= 3
-        && (data.kursiIds.size() < 1 || (
-          isValidSeatId(data.kursiIds[0])
-          && isSeatMatchesTier(data.kursiIds[0], data.kategoriTamu)
-        ))
-        && (data.kursiIds.size() < 2 || (
-          isValidSeatId(data.kursiIds[1])
-          && isSeatMatchesTier(data.kursiIds[1], data.kategoriTamu)
-          && data.kursiIds[0] != data.kursiIds[1]
-        ))
-        && (data.kursiIds.size() < 3 || (
-          isValidSeatId(data.kursiIds[2])
-          && isSeatMatchesTier(data.kursiIds[2], data.kategoriTamu)
-          && data.kursiIds[0] != data.kursiIds[2]
-          && data.kursiIds[1] != data.kursiIds[2]
-        ))
-        && data.kursiLabels is list
-        && data.kursiLabels.size() == data.jumlahPeserta
-        && data.kursiLabels.size() <= 3
-        && (data.kursiLabels.size() < 1 || (
-          data.kursiLabels[0] is string
-          && data.kursiLabels[0].size() >= 3
-          && data.kursiLabels[0].size() <= 60
-        ))
-        && (data.kursiLabels.size() < 2 || (
-          data.kursiLabels[1] is string
-          && data.kursiLabels[1].size() >= 3
-          && data.kursiLabels[1].size() <= 60
-        ))
-        && (data.kursiLabels.size() < 3 || (
-          data.kursiLabels[2] is string
-          && data.kursiLabels[2].size() >= 3
-          && data.kursiLabels[2].size() <= 60
-        ))
+        && (isValidRegulerPartyAndSeats(data) || isValidVipPartyNoSeats(data))
         && data.createdAt == request.time;
     }
 
@@ -220,7 +242,6 @@ service cloud.firestore {
       allow create: if isVerifiedUser()
         && isValidHashId(phoneHash)
         && isValidHashLock(incoming())
-        && existsAfter(/databases/$(database)/documents/rsvps/$(request.auth.uid))
         && getAfter(/databases/$(database)/documents/rsvps/$(request.auth.uid)).data.phoneHash == phoneHash;
       allow update, delete: if false;
     }
@@ -231,16 +252,20 @@ service cloud.firestore {
       allow create: if isVerifiedUser()
         && isValidHashId(nameHash)
         && isValidHashLock(incoming())
-        && existsAfter(/databases/$(database)/documents/rsvps/$(request.auth.uid))
         && (
           getAfter(/databases/$(database)/documents/rsvps/$(request.auth.uid)).data.nameHash == nameHash
           || (
-            getAfter(/databases/$(database)/documents/rsvps/$(request.auth.uid)).data.companionHashes.size() >= 1
-            && getAfter(/databases/$(database)/documents/rsvps/$(request.auth.uid)).data.companionHashes[0] == nameHash
-          )
-          || (
-            getAfter(/databases/$(database)/documents/rsvps/$(request.auth.uid)).data.companionHashes.size() >= 2
-            && getAfter(/databases/$(database)/documents/rsvps/$(request.auth.uid)).data.companionHashes[1] == nameHash
+            getAfter(/databases/$(database)/documents/rsvps/$(request.auth.uid)).data.kategoriTamu == 'reguler'
+            && (
+              (
+                getAfter(/databases/$(database)/documents/rsvps/$(request.auth.uid)).data.companionHashes.size() >= 1
+                && getAfter(/databases/$(database)/documents/rsvps/$(request.auth.uid)).data.companionHashes[0] == nameHash
+              )
+              || (
+                getAfter(/databases/$(database)/documents/rsvps/$(request.auth.uid)).data.companionHashes.size() >= 2
+                && getAfter(/databases/$(database)/documents/rsvps/$(request.auth.uid)).data.companionHashes[1] == nameHash
+              )
+            )
           )
         );
       allow update, delete: if false;
@@ -252,7 +277,6 @@ service cloud.firestore {
       allow create: if isVerifiedUser()
         && isValidHashId(addressHash)
         && isValidHashLock(incoming())
-        && existsAfter(/databases/$(database)/documents/rsvps/$(request.auth.uid))
         && getAfter(/databases/$(database)/documents/rsvps/$(request.auth.uid)).data.addressHash == addressHash;
       allow update, delete: if false;
     }
@@ -262,7 +286,7 @@ service cloud.firestore {
       allow create: if isVerifiedUser()
         && isValidSeatId(seatId)
         && isValidSeatLock(incoming(), seatId)
-        && existsAfter(/databases/$(database)/documents/rsvps/$(request.auth.uid))
+        && getAfter(/databases/$(database)/documents/rsvps/$(request.auth.uid)).data.kategoriTamu == 'reguler'
         && getAfter(/databases/$(database)/documents/rsvps/$(request.auth.uid)).data.phoneHash == incoming().phoneHash;
       allow update, delete: if false;
     }
@@ -277,11 +301,13 @@ service cloud.firestore {
         && existsAfter(/databases/$(database)/documents/rsvp_phones/$(incoming().phoneHash))
         && existsAfter(/databases/$(database)/documents/rsvp_names/$(incoming().nameHash))
         && existsAfter(/databases/$(database)/documents/rsvp_addresses/$(incoming().addressHash))
-        && (incoming().companionHashes.size() < 1 || existsAfter(/databases/$(database)/documents/rsvp_names/$(incoming().companionHashes[0])))
-        && (incoming().companionHashes.size() < 2 || existsAfter(/databases/$(database)/documents/rsvp_names/$(incoming().companionHashes[1])))
-        && (incoming().kursiIds.size() < 1 || existsAfter(/databases/$(database)/documents/seats/$(incoming().kursiIds[0])))
-        && (incoming().kursiIds.size() < 2 || existsAfter(/databases/$(database)/documents/seats/$(incoming().kursiIds[1])))
-        && (incoming().kursiIds.size() < 3 || existsAfter(/databases/$(database)/documents/seats/$(incoming().kursiIds[2])));
+        && (incoming().kategoriTamu == 'vip' || (
+          (incoming().companionHashes.size() < 1 || existsAfter(/databases/$(database)/documents/rsvp_names/$(incoming().companionHashes[0])))
+          && (incoming().companionHashes.size() < 2 || existsAfter(/databases/$(database)/documents/rsvp_names/$(incoming().companionHashes[1])))
+          && (incoming().kursiIds.size() < 1 || existsAfter(/databases/$(database)/documents/seats/$(incoming().kursiIds[0])))
+          && (incoming().kursiIds.size() < 2 || existsAfter(/databases/$(database)/documents/seats/$(incoming().kursiIds[1])))
+          && (incoming().kursiIds.size() < 3 || existsAfter(/databases/$(database)/documents/seats/$(incoming().kursiIds[2])))
+        ));
       allow update, delete: if false;
     }
   }

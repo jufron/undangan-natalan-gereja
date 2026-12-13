@@ -262,7 +262,14 @@ export default function RsvpSummarySection({ session, onSignOut }) {
                 <div>
                   <dt className="text-xs text-[#6B5B75]">Lokasi</dt>
                   <dd className="font-medium text-[#1A0B22] mt-0.5">
-                    {EVENT.locationName || CONTENT.details.cards.locationFallback}
+                    <span>
+                      {EVENT.locationName || CONTENT.details.cards.locationFallback}
+                    </span>
+                    {EVENT.address && (
+                      <span className="block text-xs text-[#6B5B75] mt-0.5 leading-relaxed">
+                        {EVENT.address}
+                      </span>
+                    )}
                   </dd>
                 </div>
 
@@ -337,24 +344,26 @@ export default function RsvpSummarySection({ session, onSignOut }) {
                   </div>
                 )}
 
-                <div className="sm:col-span-2">
-                  <dt className="text-xs text-[#6B5B75]">Nomor Kursi</dt>
-                  <dd className="font-semibold text-[#0A0010] tabular-nums mt-1">
-                    {seatLabels.length === 0 ? (
-                      "-"
-                    ) : seatLabels.length === 1 ? (
-                      <p>{seatLabels[0]}</p>
-                    ) : (
-                      <ul className="space-y-1.5">
-                        {seatLabels.map((seat, idx) => (
-                          <li key={`${seat}-${idx}`}>
-                            {idx + 1}. {seat}
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </dd>
-                </div>
+                {(!isVip || seatLabels.length > 0) && (
+                  <div className="sm:col-span-2">
+                    <dt className="text-xs text-[#6B5B75]">Nomor Kursi</dt>
+                    <dd className="font-semibold text-[#0A0010] tabular-nums mt-1">
+                      {seatLabels.length === 0 ? (
+                        "-"
+                      ) : seatLabels.length === 1 ? (
+                        <p>{seatLabels[0]}</p>
+                      ) : (
+                        <ul className="space-y-1.5">
+                          {seatLabels.map((seat, idx) => (
+                            <li key={`${seat}-${idx}`}>
+                              {idx + 1}. {seat}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </dd>
+                  </div>
+                )}
               </dl>
 
               <p className="text-xs sm:text-sm font-medium text-[#3B0052] leading-relaxed">

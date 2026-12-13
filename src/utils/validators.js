@@ -169,14 +169,19 @@ export function validateRsvpForm(values, maxGuests = 3) {
     errors.sumberUndangan = v.sourceRequired;
   }
 
+  const tier = values.kategoriTamu === "vip" ? "vip" : "reguler";
+  const effectiveMax = tier === "vip" ? Math.max(4, Number(maxGuests) || 100) : maxGuests;
+
   const count = Number(values.jumlahPeserta);
-  if (!Number.isInteger(count) || count < 1 || count > maxGuests) {
-    errors.jumlahPeserta = v.guestCountRange.replace("{max}", String(maxGuests));
+  if (!Number.isInteger(count) || count < 1 || count > effectiveMax) {
+    errors.jumlahPeserta = (
+      tier === "vip" ? v.guestCountRangeVip : v.guestCountRange
+    ).replace("{max}", String(effectiveMax));
   }
 
   const mainCanonicalName = canonicalizePersonName(values.namaLengkap);
 
-  if (Number.isInteger(count) && count > 1) {
+  if (Number.isInteger(count) && count > 1 && count <= effectiveMax) {
     const companionErrors = [];
     const seenCompanions = new Set();
     const expectedCount = count - 1;
@@ -207,14 +212,15 @@ export function validateRsvpForm(values, maxGuests = 3) {
     }
   }
 
-  const tier = values.kategoriTamu === "vip" ? "vip" : "reguler";
-  const selectedSeats = Array.isArray(values.kursiIds) ? values.kursiIds : [];
-  if (Number.isInteger(count) && selectedSeats.length !== count) {
-    errors.kursiIds = v.seatsCountMismatch.replace("{count}", String(count));
-  } else if (new Set(selectedSeats).size !== selectedSeats.length) {
-    errors.kursiIds = v.seatsDuplicate;
-  } else if (selectedSeats.some((seatId) => !isSeatAllowedForTier(seatId, tier))) {
-    errors.kursiIds = v.seatsInvalidTier;
+  if (tier !== "vip") {
+    const selectedSeats = Array.isArray(values.kursiIds) ? values.kursiIds : [];
+    if (Number.isInteger(count) && selectedSeats.length !== count) {
+      errors.kursiIds = v.seatsCountMismatch.replace("{count}", String(count));
+    } else if (new Set(selectedSeats).size !== selectedSeats.length) {
+      errors.kursiIds = v.seatsDuplicate;
+    } else if (selectedSeats.some((seatId) => !isSeatAllowedForTier(seatId, tier))) {
+      errors.kursiIds = v.seatsInvalidTier;
+    }
   }
 
   return errors;

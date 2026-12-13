@@ -1,5 +1,5 @@
 import { useRef } from "react";
-import { ExternalLink } from "lucide-react";
+import { ExternalLink, MapPin, Navigation } from "lucide-react";
 import { EVENT } from "../config/event";
 import { CONTENT } from "../config/content";
 import ParallaxLayer from "./ParallaxLayer";
@@ -10,7 +10,11 @@ export default function EventDetails() {
   const sectionRef = useRef(null);
   const hasLocationName = Boolean(EVENT.locationName && EVENT.locationName.trim());
   const hasAddress = Boolean(EVENT.address && EVENT.address.trim());
+  const hasMapsEmbed = Boolean(EVENT.mapsEmbedUrl && EVENT.mapsEmbedUrl.trim());
   const hasMapsUrl = Boolean(EVENT.mapsUrl && EVENT.mapsUrl.trim());
+  const hasDirectionsUrl = Boolean(
+    EVENT.mapsDirectionsUrl && EVENT.mapsDirectionsUrl.trim()
+  );
 
   const locationDisplay = hasLocationName
     ? EVENT.locationName.trim()
@@ -85,23 +89,75 @@ export default function EventDetails() {
                   </p>
                 )}
               </div>
-
-              {hasMapsUrl && (
-                <div>
-                  <a
-                    href={EVENT.mapsUrl.trim()}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="min-h-[44px] px-4 py-2 rounded-lg border border-[#8A00B8] text-sm font-semibold text-[#8A00B8] hover:bg-[#8A00B8] hover:text-white inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8A00B8]"
-                  >
-                    <span>{CONTENT.details.cards.mapsButton}</span>
-                    <ExternalLink className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  </a>
-                </div>
-              )}
             </div>
           </div>
         </Reveal>
+
+        {(hasMapsEmbed || hasMapsUrl || hasDirectionsUrl) && (
+          <Reveal delay={0.08}>
+            <div className="mt-10 rounded-xl overflow-hidden border border-[#D5CEDB] bg-white">
+              {hasMapsEmbed && (
+                <div className="w-full bg-[#E9E6EC]/40">
+                  <iframe
+                    src={EVENT.mapsEmbedUrl.trim()}
+                    title={CONTENT.details.cards.mapEmbedTitle}
+                    loading="lazy"
+                    allowFullScreen
+                    referrerPolicy="strict-origin-when-cross-origin"
+                    className="w-full h-[320px] sm:h-[400px] lg:h-[450px] border-0 block"
+                  />
+                </div>
+              )}
+
+              {(hasDirectionsUrl || hasMapsUrl) && (
+                <div className="px-5 py-4 sm:px-6 sm:py-5 border-t border-[#E9E6EC] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="flex items-start gap-2.5 min-w-0">
+                    <MapPin
+                      className="w-4 h-4 text-[#8A00B8] shrink-0 mt-1"
+                      aria-hidden="true"
+                    />
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-[#0A0010]">
+                        {locationDisplay}
+                      </p>
+                      {hasAddress && (
+                        <p className="text-xs sm:text-sm text-[#6B5B75] leading-relaxed">
+                          {EVENT.address.trim()}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0">
+                    {hasDirectionsUrl && (
+                      <a
+                        href={EVENT.mapsDirectionsUrl.trim()}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="min-h-[44px] px-5 py-2.5 rounded-lg bg-[#8A00B8] hover:bg-[#6E0094] text-sm font-semibold text-white inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8A00B8]"
+                      >
+                        <Navigation className="w-4 h-4 shrink-0" aria-hidden="true" />
+                        <span>{CONTENT.details.cards.directionsButton}</span>
+                      </a>
+                    )}
+
+                    {hasMapsUrl && (
+                      <a
+                        href={EVENT.mapsUrl.trim()}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="min-h-[44px] px-5 py-2.5 rounded-lg border border-[#8A00B8] bg-white text-sm font-semibold text-[#8A00B8] hover:bg-[#8A00B8] hover:text-white inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8A00B8]"
+                      >
+                        <span>{CONTENT.details.cards.mapsButton}</span>
+                        <ExternalLink className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      </a>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          </Reveal>
+        )}
 
         <Reveal delay={0.1}>
           <p className="mt-8 max-w-2xl text-sm sm:text-base text-[#6B5B75] leading-relaxed">

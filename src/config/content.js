@@ -7,15 +7,18 @@ export const CONTENT = {
   welcome: {
     label: "Undangan",
     title: "Ibadah Perayaan Natal Bersama",
-    subtitle: "Senin, 28 Desember 2026 · 18.00 WITA – selesai",
+    subtitle: "Selasa, 29 Desember 2026 · 18.00 WITA – selesai",
     intro:
       "Dengan penuh sukacita, kami mengundang Anda untuk merayakan Natal bersama. Silakan buka undangan dan lengkapi konfirmasi kehadiran Anda.",
     openButton: "Buka Undangan",
     formStepTitle: "Konfirmasi Kehadiran & Pilih Kursi",
+    formStepTitleVip: "Konfirmasi Kehadiran VIP",
     formStepSubtitle:
       "Mohon isi data berikut satu kali saja serta pilih nomor kursi Anda pada denah untuk membuka undangan.",
+    formStepSubtitleVip:
+      "Mohon isi data berikut satu kali saja (tanpa perlu memilih nomor kursi) untuk membuka undangan VIP Anda.",
     backButton: "Kembali ke sambutan",
-    tierVipLabel: "Undangan VIP · Baris 1–2",
+    tierVipLabel: "Undangan VIP · Area Khusus",
     tierRegulerLabel: "Undangan Reguler · Baris 3–15",
     googleGateTitle: "Masuk dengan Akun Google",
     googleGateDescription:
@@ -32,7 +35,7 @@ export const CONTENT = {
     label: "Undangan",
     personalWelcome: "Selamat datang, {nama}",
     title: "Ibadah Perayaan Natal Bersama",
-    subtitle: "Senin, 28 Desember 2026 · 18.00 WITA – selesai",
+    subtitle: "Selasa, 29 Desember 2026 · 18.00 WITA – selesai",
     primaryCta: "Lihat Detail Acara",
     secondaryCta: "Simpan ke Kalender",
     scrollHint: "Gulir ke bawah",
@@ -69,9 +72,11 @@ export const CONTENT = {
       timeLabel: "Waktu",
       locationLabel: "Tempat",
       locationFallback: "Segera diumumkan",
-      mapsButton: "Lihat di Peta",
+      mapsButton: "Buka di Google Maps",
+      directionsButton: "Mulai Mengemudi",
+      mapEmbedTitle: "Peta lokasi SMTK Bali Star Academy di Google Maps",
     },
-    note: "Informasi lokasi akan kami perbarui di halaman ini. Untuk acara ini, tamu cukup membawa diri dan hati yang bersukacita. Dress code belum ditentukan.",
+    note: "Acara berlokasi di SMTK Bali Star Academy, Denpasar. Tamu cukup membawa diri dan hati yang bersukacita serta menunjukkan Undangan Digital saat registrasi. Dress code belum ditentukan.",
   },
   rsvp: {
     title: "Konfirmasi Kehadiran",
@@ -86,15 +91,23 @@ export const CONTENT = {
       sourceLabel: "Mengetahui undangan dari mana",
       sourceOptions: ["Teman", "Keluarga", "Gereja", "Media Sosial"],
       guestCountLabel: "Jumlah peserta yang hadir (maks. 3 orang termasuk Anda)",
+      guestCountLabelVip: "Jumlah peserta yang hadir (termasuk Anda)",
       guestCountHint:
-        "Total maksimal 3 peserta per undangan (Anda + maksimal 2 teman: Teman 1 dan Teman 2). Jika lebih dari 3 orang, silakan gunakan undangan baru.",
+        "Total maksimal 3 peserta per undangan (Anda + maksimal 2 peserta, termasuk anak-anak). Jika lebih dari 3 orang, silakan gunakan undangan baru.",
+      guestCountHintVip:
+        "Isi total peserta yang hadir bersama Anda (termasuk anak-anak). Khusus undangan VIP tidak dibatasi maksimal 3 orang.",
+      guestCountChildrenNote:
+        "Catatan: Anak-anak yang ikut hadir juga dihitung dalam jumlah peserta di atas (berlaku untuk Reguler maupun VIP).",
       guestCountLimitReached:
         "Batas maksimal 3 peserta per undangan tercapai (Anda + 2 teman). Jika lebih dari 3 orang, silakan gunakan undangan baru.",
       guestCountDecreaseLabel: "Kurangi jumlah peserta",
       guestCountIncreaseLabel: "Tambah jumlah peserta",
       companionTitle: "Nama teman yang ikut hadir (maksimal Teman 1 dan Teman 2)",
+      companionTitleVip: "Nama peserta / teman yang ikut hadir",
       companionPrefix: "Nama teman",
+      companionPrefixVip: "Nama peserta",
       companionPlaceholder: "Masukkan nama lengkap teman ke-",
+      companionPlaceholderVip: "Masukkan nama lengkap peserta ke-",
     },
     seats: {
       sectionTitle: "Pilih Nomor Kursi Anda",
@@ -102,6 +115,9 @@ export const CONTENT = {
         "Anda membuka undangan kategori VIP. Denah di bawah menampilkan khusus Baris 1–2 (Sayap Kiri & Sayap Kanan). Pilih kursi sejumlah peserta Anda.",
       regulerHelper:
         "Anda membuka undangan kategori Reguler. Baris 1–2 di depan khusus VIP, silakan pilih kursi pada Baris 3–15 (Sayap Kiri atau Sayap Kanan) sejumlah peserta Anda.",
+      vipNoSeatTitle: "Area Duduk Tamu VIP",
+      vipNoSeatBody:
+        "Untuk undangan VIP, Anda tidak perlu memilih atau mengisi nomor kursi. Tempat duduk akan disiapkan dan diarahkan oleh panitia di area VIP.",
       stageLabel: "PANGGUNG / ALTAR IBADAH",
       vipZoneOrientation: "Baris 1–2 di depan panggung merupakan Zona VIP (khusus undangan VIP)",
       regulerBehindOrientation: "Baris 3–15 di belakang zona ini merupakan Zona Reguler",
@@ -144,6 +160,8 @@ export const CONTENT = {
       sourceRequired: "Pilih dari mana Anda mengetahui undangan ini.",
       guestCountRange:
         "Total peserta harus antara 1 hingga {max} orang (termasuk Anda). Jika lebih dari 3 orang, gunakan undangan baru.",
+      guestCountRangeVip:
+        "Total peserta VIP harus antara 1 hingga {max} orang (termasuk Anda).",
       companionRequired: "Nama teman ke-{index} wajib diisi.",
       companionMin: "Nama teman ke-{index} minimal 3 karakter.",
       companionChars:
@@ -203,7 +221,7 @@ export const CONTENT = {
     linkCopiedLabel: "Tersalin",
     totalRegistrationsLabel: "Total Pendaftar",
     totalGuestsLabel: "Total Peserta Hadir",
-    vipOccupancyLabel: "Kursi VIP Terisi",
+    vipOccupancyLabel: "Total Peserta VIP",
     regulerOccupancyLabel: "Kursi Reguler Terisi",
     searchPlaceholder:
       "Cari nama, UID 6 digit, kode registrasi, nomor HP, atau kursi...",
@@ -218,7 +236,7 @@ export const CONTENT = {
       "Bagikan undangan ini kepada orang-orang terkasih agar kita dapat merayakan Natal bersama.",
     whatsappButton: "Bagikan via WhatsApp",
     whatsappText:
-      "Shalom, kami mengundang Anda untuk hadir di Ibadah Perayaan Natal Bersama pada Senin, 28 Desember 2026, pukul 18.00 WITA. Buka undangan dan konfirmasi kehadiran di sini:",
+      "Shalom, kami mengundang Anda untuk hadir di Ibadah Perayaan Natal Bersama pada Selasa, 29 Desember 2026, pukul 18.00 WITA di SMTK Bali Star Academy, Denpasar. Buka undangan dan konfirmasi kehadiran di sini:",
   },
   footer: {
     closing: "Selamat menyambut Natal. Tuhan Yesus memberkati kita semua.",

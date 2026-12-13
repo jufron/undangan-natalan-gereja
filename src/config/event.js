@@ -4,18 +4,25 @@
  */
 export const EVENT = {
   title: "Ibadah Perayaan Natal Bersama",
-  startISO: "2026-12-28T18:00:00+08:00",
+  startISO: "2026-12-29T18:00:00+08:00",
   endISO: null, // null = "sampai selesai", tidak ditampilkan di UI
   defaultDurationHours: 2, // hanya dipakai untuk event kalender saat endISO null
-  dateLabel: "Senin, 28 Desember 2026",
+  dateLabel: "Selasa, 29 Desember 2026",
   timeLabel: "18.00 WITA – selesai",
-  locationName: "", // kosong = tampil "Segera diumumkan"
-  address: "",
-  mapsUrl: "", // kosong = tombol peta disembunyikan
+  locationName: "SMTK Bali Star Academy",
+  address:
+    "Jl. Bypass Ngurah Rai No.447, Sumerta Kelod, Kec. Denpasar Tim., Kota Denpasar, Bali 80228",
+  mapsEmbedUrl:
+    "https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3943.765377984883!2d115.22143957382234!3d-8.713816088825485!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x2dd2417272215555%3A0x55c3c33ec30820c6!2sSmtk%20Bali%20Star%20Academy!5e0!3m2!1sid!2sid!4v1797182926262!5m2!1sid!2sid",
+  mapsUrl:
+    "https://www.google.com/maps/search/?api=1&query=SMTK+Bali+Star+Academy,+Jl.+Bypass+Ngurah+Rai+No.447,+Sumerta+Kelod,+Kec.+Denpasar+Tim.,+Kota+Denpasar,+Bali+80228",
+  mapsDirectionsUrl:
+    "https://www.google.com/maps/dir/?api=1&destination=-8.713816088825485,115.22143957382234&travelmode=driving&dir_action=navigate",
   timezoneLabel: "WITA",
   timezoneIANA: "Asia/Makassar",
-  maxGuests: 3, // total 3 peserta termasuk pendaftar utama (Anda + maks. 2 teman)
+  maxGuests: 3, // batas maksimal peserta Reguler (Anda + maks. 2 teman)
   maxCompanions: 2,
+  vipMaxGuests: 100, // batas pengaman peserta VIP per undangan (tidak dibatasi 3)
 };
 
 // Flag musik latar (set true jika file public/audio/bgm.mp3 sudah tersedia)

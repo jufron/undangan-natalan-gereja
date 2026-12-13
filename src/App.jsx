@@ -1,14 +1,13 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { onAuthStateChanged, signOut } from "firebase/auth";
 import { auth } from "./lib/firebase";
 import { fetchGuestRsvpByUid } from "./lib/rsvpService";
 import { getGuestTierFromUrl } from "./utils/seats";
 import {
+  clearCachedOccupiedSeats,
   clearCheckedNoRsvp,
   clearGuestSession,
-  hasCheckedNoRsvp,
   loadGuestSession,
-  markCheckedNoRsvp,
   saveGuestSession,
 } from "./utils/storage";
 import WelcomeGate from "./components/WelcomeGate";
@@ -22,6 +21,21 @@ import Footer from "./components/Footer";
 import MusicPlayer from "./components/MusicPlayer";
 import PanitiaPanel from "./components/PanitiaPanel";
 import BackToTopButton from "./components/BackToTopButton";
+
+const SERVER_SYNC_COOLDOWN_MS = 60 * 1000;
+const lastServerSyncByUid = new Map();
+
+function isLocalSessionValidForUser(localSession, uid) {
+  if (!localSession?.unlocked || localSession.uid !== uid) return false;
+  const hasRequiredSeats =
+    localSession.kategoriTamu === "vip" ||
+    (Array.isArray(localSession.kursiIds) && localSession.kursiIds.length > 0);
+  return (
+    hasRequiredSeats &&
+    Boolean(localSession.nomorHp) &&
+    Boolean(localSession.alamat)
+  );
+}
 
 function isPanitiaQueryActive() {
   if (typeof window === "undefined") return false;
@@ -40,6 +54,64 @@ export default function App() {
   const [authUser, setAuthUser] = useState(null);
   const [authReady, setAuthReady] = useState(false);
   const [checkingRsvp, setCheckingRsvp] = useState(false);
+
+  const syncWithServer = useCallback(async (currentUser, isCancelled) => {
+    if (!currentUser?.uid) return;
+
+    const uid = currentUser.uid;
+    lastServerSyncByUid.set(uid, Date.now());
+
+    const localSession = loadGuestSession();
+    const hasValidLocal = isLocalSessionValidForUser(localSession, uid);
+
+    if (!hasValidLocal) {
+      setCheckingRsvp(true);
+    }
+
+    try {
+      const serverRecord = await fetchGuestRsvpByUid(uid, { fromServer: true });
+      if (isCancelled?.()) return;
+
+      if (serverRecord) {
+        clearCheckedNoRsvp(uid);
+        const synced = saveGuestSession({
+          uid,
+          googleEmail: serverRecord.googleEmail || currentUser.email || "",
+          namaLengkap: serverRecord.namaLengkap,
+          nomorHp: serverRecord.nomorHp,
+          alamat: serverRecord.alamat,
+          sumberUndangan: serverRecord.sumberUndangan,
+          jumlahPeserta: serverRecord.jumlahPeserta,
+          namaPendamping: serverRecord.namaPendamping,
+          kategoriTamu: serverRecord.kategoriTamu,
+          kursiIds: serverRecord.kursiIds,
+          kursiLabels: serverRecord.kursiLabels,
+          restoredFromAccount: hasValidLocal
+            ? Boolean(localSession?.restoredFromAccount)
+            : true,
+          submittedAt: serverRecord.createdAt || localSession?.submittedAt || "",
+        });
+        setSession(synced);
+        setStage("unlocked");
+      } else {
+        // Server memastikan data RSVP tidak ada / telah dihapus panitia:
+        // bersihkan cache lokal agar pengguna bisa mengisi ulang otomatis.
+        clearCheckedNoRsvp(uid);
+        clearCachedOccupiedSeats();
+        if (hasValidLocal || (localSession?.uid && localSession.uid !== uid)) {
+          clearGuestSession();
+          setSession(null);
+          setStage((prev) => (prev === "unlocked" ? "welcome" : prev));
+        }
+      }
+    } catch {
+      // Saat offline atau kuota habis, pertahankan e-tiket lokal agar tetap bisa ditunjukkan.
+    } finally {
+      if (!isCancelled?.()) {
+        setCheckingRsvp(false);
+      }
+    }
+  }, []);
 
   useEffect(() => {
     function handlePopState() {
@@ -63,70 +135,39 @@ export default function App() {
         return;
       }
 
-      const localSession = loadGuestSession();
-      if (
-        localSession?.unlocked &&
-        localSession.uid === currentUser.uid &&
-        Array.isArray(localSession.kursiIds) &&
-        localSession.kursiIds.length > 0 &&
-        Boolean(localSession.nomorHp) &&
-        Boolean(localSession.alamat)
-      ) {
+      if (lastServerSyncByUid.has(currentUser.uid)) {
         setCheckingRsvp(false);
         return;
       }
 
-      if (hasCheckedNoRsvp(currentUser.uid)) {
-        setCheckingRsvp(false);
-        return;
-      }
-
-      // Cek apakah akun Google ini sudah terdaftar di Firestore untuk pemulihan otomatis
-      setCheckingRsvp(true);
-      try {
-        const existingRecord = await fetchGuestRsvpByUid(currentUser.uid);
-        if (cancelled) return;
-
-        if (existingRecord) {
-          clearCheckedNoRsvp(currentUser.uid);
-          const restored = saveGuestSession({
-            uid: currentUser.uid,
-            googleEmail: existingRecord.googleEmail || currentUser.email || "",
-            namaLengkap: existingRecord.namaLengkap,
-            nomorHp: existingRecord.nomorHp,
-            alamat: existingRecord.alamat,
-            sumberUndangan: existingRecord.sumberUndangan,
-            jumlahPeserta: existingRecord.jumlahPeserta,
-            namaPendamping: existingRecord.namaPendamping,
-            kategoriTamu: existingRecord.kategoriTamu,
-            kursiIds: existingRecord.kursiIds,
-            kursiLabels: existingRecord.kursiLabels,
-            restoredFromAccount: true,
-            submittedAt: existingRecord.createdAt,
-          });
-          setSession(restored);
-          setStage("unlocked");
-        } else {
-          markCheckedNoRsvp(currentUser.uid);
-          if (localSession?.uid && localSession.uid !== currentUser.uid) {
-            clearGuestSession();
-            setSession(null);
-          }
-        }
-      } catch {
-        // Biarkan pengguna tetap dapat melihat halaman atau mencoba ulang
-      } finally {
-        if (!cancelled) {
-          setCheckingRsvp(false);
-        }
-      }
+      await syncWithServer(currentUser, () => cancelled);
     });
 
     return () => {
       cancelled = true;
       unsubscribe();
     };
-  }, [showPanitia]);
+  }, [showPanitia, syncWithServer]);
+
+  useEffect(() => {
+    if (!authUser?.uid || showPanitia) return;
+    let cancelled = false;
+
+    function handleVisibilityChange() {
+      if (document.visibilityState !== "visible") return;
+      const lastSyncedAt = lastServerSyncByUid.get(authUser.uid) || 0;
+      if (Date.now() - lastSyncedAt < SERVER_SYNC_COOLDOWN_MS) {
+        return;
+      }
+      void syncWithServer(authUser, () => cancelled);
+    }
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    return () => {
+      cancelled = true;
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, [authUser, showPanitia, syncWithServer]);
 
   function openPanitiaView() {
     const url = new URL(window.location.href);
@@ -146,6 +187,9 @@ export default function App() {
 
   function handleUnlock(payload) {
     const uid = payload.uid || authUser?.uid || "";
+    if (uid) {
+      lastServerSyncByUid.set(uid, Date.now());
+    }
     clearCheckedNoRsvp(uid);
     const saved = saveGuestSession({
       uid,
@@ -168,7 +212,11 @@ export default function App() {
   }
 
   async function handleSwitchGoogleAccount() {
-    clearCheckedNoRsvp(authUser?.uid || "");
+    const uid = authUser?.uid || "";
+    if (uid) {
+      lastServerSyncByUid.delete(uid);
+    }
+    clearCheckedNoRsvp(uid);
     await signOut(auth);
     clearGuestSession();
     setSession(null);
@@ -176,7 +224,11 @@ export default function App() {
   }
 
   async function handleGuestSignOut() {
-    clearCheckedNoRsvp(authUser?.uid || "");
+    const uid = authUser?.uid || "";
+    if (uid) {
+      lastServerSyncByUid.delete(uid);
+    }
+    clearCheckedNoRsvp(uid);
     await signOut(auth);
     clearGuestSession();
     setSession(null);

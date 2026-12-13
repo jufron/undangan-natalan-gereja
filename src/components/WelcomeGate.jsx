@@ -238,11 +238,17 @@ function WelcomeFormStep({
         tabIndex={-1}
         className="font-serif font-semibold text-3xl sm:text-4xl lg:text-[2.75rem] leading-[1.1] text-[#0A0010] tracking-tight text-balance focus:outline-none"
       >
-        {authUser ? CONTENT.welcome.formStepTitle : CONTENT.welcome.googleGateTitle}
+        {authUser
+          ? kategoriTamu === "vip"
+            ? CONTENT.welcome.formStepTitleVip
+            : CONTENT.welcome.formStepTitle
+          : CONTENT.welcome.googleGateTitle}
       </h1>
       <p className="mt-4 text-base text-[#6B5B75] leading-relaxed">
         {authUser
-          ? CONTENT.welcome.formStepSubtitle
+          ? kategoriTamu === "vip"
+            ? CONTENT.welcome.formStepSubtitleVip
+            : CONTENT.welcome.formStepSubtitle
           : CONTENT.welcome.googleGateDescription}
       </p>
 

@@ -40,13 +40,15 @@ export default function RsvpForm({
   leftColumn = null,
   onSuccess,
 }) {
-  const maxGuests = EVENT.maxGuests || 3;
+  const isVip = kategoriTamu === "vip";
+  const maxGuests = isVip ? EVENT.vipMaxGuests || 100 : EVENT.maxGuests || 3;
   const [form, setForm] = useState(INITIAL_FORM);
+  const [guestCountDraft, setGuestCountDraft] = useState("1");
   const [errors, setErrors] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
   const [occupiedSeats, setOccupiedSeats] = useState(() => new Map());
-  const [loadingSeats, setLoadingSeats] = useState(true);
+  const [loadingSeats, setLoadingSeats] = useState(!isVip);
   const [refreshingSeats, setRefreshingSeats] = useState(false);
 
   const namaRef = useRef(null);
@@ -74,7 +76,8 @@ export default function RsvpForm({
 
   useEffect(() => {
     let cancelled = false;
-    if (!authUser?.uid) {
+    if (!authUser?.uid || isVip) {
+      setOccupiedSeats(new Map());
       setLoadingSeats(false);
       return;
     }
@@ -97,7 +100,7 @@ export default function RsvpForm({
     return () => {
       cancelled = true;
     };
-  }, [authUser?.uid, kategoriTamu]);
+  }, [authUser?.uid, isVip, kategoriTamu]);
 
   async function handleRefreshSeats() {
     if (!authUser?.uid || refreshingSeats) return;
@@ -125,16 +128,18 @@ export default function RsvpForm({
 
   function handleGuestCountChange(nextCount) {
     const clamped = Math.max(1, Math.min(maxGuests, nextCount));
+    setGuestCountDraft(String(clamped));
     setForm((prev) => {
       const targetLen = clamped - 1;
       const updatedCompanions = Array.from(
         { length: targetLen },
         (_, i) => prev.namaPendamping[i] || ""
       );
-      const trimmedSeats =
-        prev.kursiIds.length > clamped
-          ? prev.kursiIds.slice(0, clamped)
-          : prev.kursiIds;
+      const trimmedSeats = isVip
+        ? []
+        : prev.kursiIds.length > clamped
+        ? prev.kursiIds.slice(0, clamped)
+        : prev.kursiIds;
 
       return {
         ...prev,
@@ -146,6 +151,34 @@ export default function RsvpForm({
     clearFieldError("jumlahPeserta");
     clearFieldError("namaPendamping");
     clearFieldError("kursiIds");
+  }
+
+  function handleVipGuestCountInput(rawValue) {
+    const digits = String(rawValue || "").replace(/[^0-9]/g, "");
+    setGuestCountDraft(digits);
+    if (!digits) return;
+    const parsed = Number(digits);
+    if (Number.isInteger(parsed) && parsed >= 1) {
+      const clamped = Math.min(maxGuests, parsed);
+      if (clamped !== parsed) {
+        setGuestCountDraft(String(clamped));
+      }
+      setForm((prev) => {
+        const targetLen = clamped - 1;
+        const updatedCompanions = Array.from(
+          { length: targetLen },
+          (_, i) => prev.namaPendamping[i] || ""
+        );
+        return {
+          ...prev,
+          jumlahPeserta: clamped,
+          namaPendamping: updatedCompanions,
+          kursiIds: [],
+        };
+      });
+      clearFieldError("jumlahPeserta");
+      clearFieldError("namaPendamping");
+    }
   }
 
   function handleCompanionChange(index, value) {
@@ -228,7 +261,7 @@ export default function RsvpForm({
           ? form.namaPendamping.slice(0, form.jumlahPeserta - 1).map((n) => n.trim())
           : [],
       kategoriTamu,
-      kursiIds: form.kursiIds,
+      kursiIds: isVip ? [] : form.kursiIds,
       honeypot: form.honeypot,
     };
 
@@ -529,16 +562,20 @@ export default function RsvpForm({
             )}
           </fieldset>
 
-          {/* 5. Jumlah peserta (maks. 3 orang termasuk pendaftar) */}
+          {/* 5. Jumlah peserta (Reguler maks. 3 orang; VIP bebas) */}
           <div>
             <label
               htmlFor={`${idPrefix}-jumlah`}
               className="block text-sm font-semibold text-[#1A0B22] mb-1"
             >
-              {CONTENT.rsvp.fields.guestCountLabel}
+              {isVip
+                ? CONTENT.rsvp.fields.guestCountLabelVip
+                : CONTENT.rsvp.fields.guestCountLabel}
             </label>
             <p className="text-xs sm:text-sm text-[#6B5B75] mb-2.5 leading-relaxed">
-              {CONTENT.rsvp.fields.guestCountHint}
+              {isVip
+                ? CONTENT.rsvp.fields.guestCountHintVip
+                : CONTENT.rsvp.fields.guestCountHint}
             </p>
             <div className="flex flex-wrap items-center gap-3">
               <div className="inline-flex items-center rounded-lg border border-[#D5CEDB] bg-white">
@@ -555,13 +592,30 @@ export default function RsvpForm({
                 <input
                   ref={guestCountRef}
                   id={`${idPrefix}-jumlah`}
-                  type="number"
-                  readOnly
+                  type={isVip ? "text" : "number"}
+                  inputMode="numeric"
+                  readOnly={!isVip}
                   min={1}
                   max={maxGuests}
-                  value={form.jumlahPeserta}
+                  value={isVip ? guestCountDraft : form.jumlahPeserta}
+                  onChange={
+                    isVip
+                      ? (e) => handleVipGuestCountInput(e.target.value)
+                      : undefined
+                  }
+                  onBlur={
+                    isVip
+                      ? () => {
+                          if (!guestCountDraft || Number(guestCountDraft) < 1) {
+                            handleGuestCountChange(1);
+                          } else {
+                            setGuestCountDraft(String(form.jumlahPeserta));
+                          }
+                        }
+                      : undefined
+                  }
                   aria-live="polite"
-                  className="w-14 h-11 text-center border-x border-[#E9E6EC] bg-transparent font-semibold text-base text-[#0A0010] tabular-nums focus:outline-none"
+                  className="w-16 h-11 text-center border-x border-[#E9E6EC] bg-transparent font-semibold text-base text-[#0A0010] tabular-nums focus:outline-none"
                 />
 
                 <button
@@ -578,12 +632,18 @@ export default function RsvpForm({
               <span className="text-xs sm:text-sm font-medium text-[#6B5B75] tabular-nums">
                 {companionCount === 0
                   ? "1 orang (Anda sendiri)"
+                  : isVip
+                  ? `Total ${form.jumlahPeserta} orang (Anda + ${companionCount} peserta)`
                   : `Total ${form.jumlahPeserta} orang (Anda + ${companionCount} teman)`}
               </span>
             </div>
 
-            {form.jumlahPeserta >= maxGuests && (
-              <p className="mt-2.5 text-xs sm:text-sm text-[#7A5B21] pt-2 border-t border-[#E9E6EC] leading-relaxed">
+            <p className="mt-2.5 text-xs sm:text-sm font-medium text-[#3B0052] leading-relaxed">
+              {CONTENT.rsvp.fields.guestCountChildrenNote}
+            </p>
+
+            {!isVip && form.jumlahPeserta >= maxGuests && (
+              <p className="mt-2 text-xs sm:text-sm text-[#7A5B21] pt-2 border-t border-[#E9E6EC] leading-relaxed">
                 {CONTENT.rsvp.fields.guestCountLimitReached}
               </p>
             )}
@@ -595,11 +655,13 @@ export default function RsvpForm({
             )}
           </div>
 
-          {/* 6. Input dinamis nama teman (Teman 1 / Teman 2) */}
+          {/* 6. Input dinamis nama teman / peserta yang ikut hadir */}
           {companionCount > 0 && (
             <div className="pt-4 border-t border-[#E9E6EC] space-y-4">
               <p className="text-sm font-semibold text-[#3B0052]">
-                {CONTENT.rsvp.fields.companionTitle}
+                {isVip
+                  ? CONTENT.rsvp.fields.companionTitleVip
+                  : CONTENT.rsvp.fields.companionTitle}
               </p>
 
               {Array.from({ length: companionCount }).map((_, idx) => {
@@ -611,7 +673,10 @@ export default function RsvpForm({
                       htmlFor={inputId}
                       className="block text-sm font-medium text-[#1A0B22] mb-1.5"
                     >
-                      {CONTENT.rsvp.fields.companionPrefix} {idx + 1}
+                      {isVip
+                        ? CONTENT.rsvp.fields.companionPrefixVip
+                        : CONTENT.rsvp.fields.companionPrefix}{" "}
+                      {idx + 1}
                     </label>
                     <input
                       ref={(el) => {
@@ -620,7 +685,11 @@ export default function RsvpForm({
                       id={inputId}
                       type="text"
                       required
-                      placeholder={`${CONTENT.rsvp.fields.companionPlaceholder}${idx + 1}`}
+                      placeholder={`${
+                        isVip
+                          ? CONTENT.rsvp.fields.companionPlaceholderVip
+                          : CONTENT.rsvp.fields.companionPlaceholder
+                      }${idx + 1}`}
                       value={form.namaPendamping[idx] || ""}
                       onChange={(e) => handleCompanionChange(idx, e.target.value)}
                       aria-invalid={Boolean(compError)}
@@ -646,24 +715,38 @@ export default function RsvpForm({
         </div>
       </div>
 
-      {/* Bagian penuh di bawah: Denah interaktif 300 kursi (150 Kiri + 150 Kanan) */}
-      <div ref={seatSectionRef}>
-        <SeatMapPicker
-          tier={kategoriTamu}
-          targetCount={form.jumlahPeserta}
-          selectedSeatIds={form.kursiIds}
-          onChange={(nextSeatIds) => {
-            setForm((prev) => ({ ...prev, kursiIds: nextSeatIds }));
-            clearFieldError("kursiIds");
-            setSubmitError("");
-          }}
-          occupiedSeats={occupiedSeats}
-          loadingSeats={loadingSeats}
-          refreshingSeats={refreshingSeats}
-          onRefreshSeats={handleRefreshSeats}
-          error={errors.kursiIds}
-        />
-      </div>
+      {/* Bagian bawah: Denah kursi untuk Reguler, atau keterangan area VIP tanpa pilih kursi */}
+      {!isVip ? (
+        <div ref={seatSectionRef}>
+          <SeatMapPicker
+            tier={kategoriTamu}
+            targetCount={form.jumlahPeserta}
+            selectedSeatIds={form.kursiIds}
+            onChange={(nextSeatIds) => {
+              setForm((prev) => ({ ...prev, kursiIds: nextSeatIds }));
+              clearFieldError("kursiIds");
+              setSubmitError("");
+            }}
+            occupiedSeats={occupiedSeats}
+            loadingSeats={loadingSeats}
+            refreshingSeats={refreshingSeats}
+            onRefreshSeats={handleRefreshSeats}
+            error={errors.kursiIds}
+          />
+        </div>
+      ) : (
+        <div className="pt-8 border-t border-[#E9E6EC] space-y-2">
+          <p className="text-xs font-semibold tracking-[0.12em] text-[#9B793E]">
+            {CONTENT.welcome.tierVipLabel}
+          </p>
+          <h3 className="font-serif text-2xl sm:text-3xl font-semibold text-[#0A0010] tracking-tight">
+            {CONTENT.rsvp.seats.vipNoSeatTitle}
+          </h3>
+          <p className="text-sm text-[#6B5B75] leading-relaxed max-w-2xl">
+            {CONTENT.rsvp.seats.vipNoSeatBody}
+          </p>
+        </div>
+      )}
 
       {/* Pesan error pengiriman / nomor HP ganda / kursi terisi */}
       {submitError && (

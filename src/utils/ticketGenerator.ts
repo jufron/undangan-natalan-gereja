@@ -257,7 +257,8 @@ export async function renderTicketCardPngDataUrl(
   const guestCount = Number(session.jumlahPeserta) || 1;
   const companionsText = formatCompanionsSummary(session);
   const locationText =
-    EVENT.locationName || CONTENT.details.cards.locationFallback;
+    [EVENT.locationName, EVENT.address].filter(Boolean).join(" — ") ||
+    CONTENT.details.cards.locationFallback;
   const submittedText = formatSubmittedAtWita(session.submittedAt);
 
   tempCtx.font = "600 28px sans-serif";
@@ -327,16 +328,20 @@ export async function renderTicketCardPngDataUrl(
       highlight: true,
       lines: [tierDisplay],
     },
-    {
-      label: "NOMOR KURSI",
-      highlight: true,
-      lines:
-        seats.length > 0
-          ? seats.length === 1
-            ? [seats[0]]
-            : seats.map((seat, idx) => `${idx + 1}. ${seat}`)
-          : ["-"],
-    },
+    ...(!isVip || seats.length > 0
+      ? [
+          {
+            label: "NOMOR KURSI",
+            highlight: true,
+            lines:
+              seats.length > 0
+                ? seats.length === 1
+                  ? [seats[0]]
+                  : seats.map((seat, idx) => `${idx + 1}. ${seat}`)
+                : ["-"],
+          },
+        ]
+      : []),
   ];
 
   // Hitung tinggi kanvas secara dinamis agar tidak ada teks terpotong

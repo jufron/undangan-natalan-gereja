@@ -4,6 +4,7 @@ import {
   getDoc,
   getDocFromServer,
   getDocs,
+  getDocsFromServer,
   onSnapshot,
   orderBy,
   query,
@@ -37,6 +38,7 @@ import {
 
 const ALLOWED_SOURCES = new Set(["Teman", "Keluarga", "Gereja", "Media Sosial"]);
 const MAX_GUESTS = 3;
+const VIP_MAX_GUESTS = 100;
 
 export class AuthRequiredError extends Error {
   constructor(
@@ -185,11 +187,20 @@ function sanitizeAndValidatePayload(payload: SubmitRsvpPayload) {
   const nomorHp = String(payload.nomorHp || "").trim().slice(0, 16);
   const alamat = collapseWhitespace(payload.alamat).slice(0, 500);
   const sumberUndangan = String(payload.sumberUndangan || "").trim();
+  const kategoriTamu: GuestTier =
+    payload.kategoriTamu === "vip" ? "vip" : "reguler";
+  const maxAllowedGuests =
+    kategoriTamu === "vip" ? VIP_MAX_GUESTS : MAX_GUESTS;
   const rawCount = Number(payload.jumlahPeserta);
 
-  if (!Number.isInteger(rawCount) || rawCount < 1 || rawCount > MAX_GUESTS) {
+  if (!Number.isInteger(rawCount) || rawCount < 1 || rawCount > maxAllowedGuests) {
     throw new RsvpValidationError(
-      `Total maksimal ${MAX_GUESTS} peserta per undangan (Anda + maks. 2 teman). Jika lebih dari 3 orang, silakan gunakan undangan baru.`
+      kategoriTamu === "vip"
+        ? CONTENT.rsvp.validation.guestCountRangeVip.replace(
+            "{max}",
+            String(maxAllowedGuests)
+          )
+        : `Total maksimal ${MAX_GUESTS} peserta per undangan (Anda + maks. 2 teman). Jika lebih dari 3 orang, silakan gunakan undangan baru.`
     );
   }
   const jumlahPeserta = rawCount;
@@ -261,28 +272,31 @@ function sanitizeAndValidatePayload(payload: SubmitRsvpPayload) {
     canonicalCompanions.push(compCanon);
   }
 
-  const kategoriTamu: GuestTier =
-    payload.kategoriTamu === "vip" ? "vip" : "reguler";
-  const rawSeats = Array.isArray(payload.kursiIds) ? payload.kursiIds : [];
-  const kursiIds = rawSeats.map((s) => String(s || "").trim().toUpperCase());
+  let kursiIds: string[] = [];
+  let kursiLabels: string[] = [];
 
-  if (kursiIds.length !== jumlahPeserta) {
-    throw new RsvpValidationError(
-      `Silakan pilih tepat ${jumlahPeserta} kursi pada denah.`
-    );
-  }
-  if (new Set(kursiIds).size !== kursiIds.length) {
-    throw new RsvpValidationError("Pilihan kursi tidak boleh sama.");
-  }
-  for (const seatId of kursiIds) {
-    if (!isSeatAllowedForTier(seatId, kategoriTamu)) {
+  if (kategoriTamu !== "vip") {
+    const rawSeats = Array.isArray(payload.kursiIds) ? payload.kursiIds : [];
+    kursiIds = rawSeats.map((s) => String(s || "").trim().toUpperCase());
+
+    if (kursiIds.length !== jumlahPeserta) {
       throw new RsvpValidationError(
-        `Kursi ${seatId} tidak sesuai dengan zona undangan ${kategoriTamu.toUpperCase()}.`
+        `Silakan pilih tepat ${jumlahPeserta} kursi pada denah.`
       );
     }
-  }
+    if (new Set(kursiIds).size !== kursiIds.length) {
+      throw new RsvpValidationError("Pilihan kursi tidak boleh sama.");
+    }
+    for (const seatId of kursiIds) {
+      if (!isSeatAllowedForTier(seatId, kategoriTamu)) {
+        throw new RsvpValidationError(
+          `Kursi ${seatId} tidak sesuai dengan zona undangan ${kategoriTamu.toUpperCase()}.`
+        );
+      }
+    }
 
-  const kursiLabels = kursiIds.map((id) => formatSeatLabel(id).slice(0, 60));
+    kursiLabels = kursiIds.map((id) => formatSeatLabel(id).slice(0, 60));
+  }
 
   return {
     namaLengkap,
@@ -303,15 +317,20 @@ function sanitizeAndValidatePayload(payload: SubmitRsvpPayload) {
 
 /**
  * Mengambil data RSVP milik akun Google yang sedang login untuk pemulihan otomatis
- * saat cache dibersihkan atau berpindah perangkat.
+ * maupun sinkronisasi latar belakang dengan server Firestore (menghindari cache lokal usang).
  */
 export async function fetchGuestRsvpByUid(
-  uid: string
+  uid: string,
+  options?: { fromServer?: boolean }
 ): Promise<RsvpRecord | null> {
   if (!uid) return null;
   const rsvpPath = `rsvps/${uid}`;
+  const useServer = options?.fromServer !== false;
   try {
-    const snap = await getDoc(doc(db, "rsvps", uid));
+    const rsvpRef = doc(db, "rsvps", uid);
+    const snap = useServer
+      ? await getDocFromServer(rsvpRef)
+      : await getDoc(rsvpRef);
     if (!snap.exists()) {
       return null;
     }
@@ -335,7 +354,9 @@ export async function submitRsvpToFirestore(payload: SubmitRsvpPayload) {
     sha256Hex(sanitized.nomorHpKanonik),
     sha256Hex(sanitized.canonicalName),
     sha256Hex(sanitized.canonicalAddr),
-    Promise.all(sanitized.canonicalCompanions.map((c) => sha256Hex(c))),
+    sanitized.kategoriTamu === "vip"
+      ? Promise.resolve([] as string[])
+      : Promise.all(sanitized.canonicalCompanions.map((c) => sha256Hex(c))),
   ]);
 
   const rsvpPath = `rsvps/${uid}`;
@@ -350,12 +371,15 @@ export async function submitRsvpToFirestore(payload: SubmitRsvpPayload) {
   const rsvpRef = doc(db, "rsvps", uid);
 
   // Langsung jalankan atomic writeBatch (0 read pada kondisi normal):
-  // firestore.rules menjamin seluruh kunci unik (akun, HP, nama, alamat, teman, kursi) belum terpakai.
-  const seatRefs = sanitized.kursiIds.map((seatId) => ({
-    seatId,
-    ref: doc(db, "seats", seatId),
-    parsed: parseSeatId(seatId)!,
-  }));
+  // firestore.rules menjamin seluruh kunci unik (akun, HP, nama, alamat, teman/kursi sesuai tier) belum terpakai.
+  const seatRefs =
+    sanitized.kategoriTamu === "vip"
+      ? []
+      : sanitized.kursiIds.map((seatId) => ({
+          seatId,
+          ref: doc(db, "seats", seatId),
+          parsed: parseSeatId(seatId)!,
+        }));
 
   const batch = writeBatch(db);
   batch.set(phoneLockRef, {
@@ -579,7 +603,7 @@ export async function fetchOccupiedSeatsOnce(
   );
 
   try {
-    const snapshot = await getDocs(seatsQuery);
+    const snapshot = await getDocsFromServer(seatsQuery);
     const occupied = new Map<string, { tier: GuestTier }>();
     const seatIds: string[] = [];
     for (const docSnap of snapshot.docs) {
@@ -674,6 +698,7 @@ export function buildRsvpSummary(rows: RsvpRecord[]) {
     0
   );
 
+  let vipGuestsCount = 0;
   let vipSeatsCount = 0;
   let regulerSeatsCount = 0;
 
@@ -685,16 +710,15 @@ export function buildRsvpSummary(rows: RsvpRecord[]) {
   };
 
   for (const row of rows) {
+    const guestCount = Number(row.jumlahPeserta) || 1;
     if (row.sumberUndangan in bySource) {
-      bySource[row.sumberUndangan] += Number(row.jumlahPeserta) || 1;
+      bySource[row.sumberUndangan] += guestCount;
     }
-    const seatCount =
-      row.kursiIds.length > 0
-        ? row.kursiIds.length
-        : Number(row.jumlahPeserta) || 1;
     if (row.kategoriTamu === "vip") {
-      vipSeatsCount += seatCount;
+      vipGuestsCount += guestCount;
+      vipSeatsCount += row.kursiIds.length;
     } else {
+      const seatCount = row.kursiIds.length > 0 ? row.kursiIds.length : guestCount;
       regulerSeatsCount += seatCount;
     }
   }
@@ -702,6 +726,7 @@ export function buildRsvpSummary(rows: RsvpRecord[]) {
   return {
     totalSubmissions,
     totalGuests,
+    vipGuestsCount,
     vipSeatsCount,
     regulerSeatsCount,
     bySource,
@@ -735,14 +760,19 @@ export function subscribePanitiaRsvps(
   );
 }
 
-export async function fetchPanitiaRsvpsOnce(): Promise<RsvpRecord[]> {
+export async function fetchPanitiaRsvpsOnce(options?: {
+  fromServer?: boolean;
+}): Promise<RsvpRecord[]> {
   const rsvpsQuery = query(
     collection(db, "rsvps"),
     orderBy("createdAt", "desc")
   );
+  const useServer = options?.fromServer !== false;
 
   try {
-    const snapshot = await getDocs(rsvpsQuery);
+    const snapshot = useServer
+      ? await getDocsFromServer(rsvpsQuery)
+      : await getDocs(rsvpsQuery);
     return snapshot.docs.map((docSnap) =>
       mapSnapshotToRecord(docSnap.id, docSnap.data())
     );

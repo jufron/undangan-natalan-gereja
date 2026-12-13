@@ -26,7 +26,6 @@ import {
   buildRegistrationCode,
   getShortUidCode,
   TOTAL_REGULAR_SEATS,
-  TOTAL_VIP_SEATS,
 } from "../utils/seats";
 import { CONTENT } from "../config/content";
 import LogoMark from "./LogoMark";
@@ -95,8 +94,9 @@ export default function PanitiaPanel({ onBack }) {
     if (!user) return;
     setLoadingData(true);
     setDataError("");
+    clearCachedPanitiaRsvps(user.uid);
     try {
-      const rows = await fetchPanitiaRsvpsOnce();
+      const rows = await fetchPanitiaRsvpsOnce({ fromServer: true });
       setGuests(rows);
       saveCachedPanitiaRsvps(user.uid, rows);
     } catch (err) {
@@ -244,7 +244,11 @@ export default function PanitiaPanel({ onBack }) {
         item.googleEmail || "",
         `'${item.nomorHp}`,
         item.kategoriTamu === "vip" ? "VIP" : "Reguler",
-        Array.isArray(item.kursiLabels) ? item.kursiLabels.join(" | ") : "",
+        Array.isArray(item.kursiLabels) && item.kursiLabels.length > 0
+          ? item.kursiLabels.join(" | ")
+          : item.kategoriTamu === "vip"
+          ? "Area VIP (tanpa nomor kursi)"
+          : "",
         item.alamat,
         item.sumberUndangan,
         item.jumlahPeserta,
@@ -392,7 +396,7 @@ export default function PanitiaPanel({ onBack }) {
                   Tautan Undangan Berbeda (VIP vs Reguler)
                 </p>
                 <p className="text-xs sm:text-sm text-[#6B5B75] mt-0.5">
-                  Bagikan link VIP untuk akses kursi Baris 1–2, dan link Reguler untuk Baris 3–15.
+                  Bagikan link VIP untuk tamu VIP (tanpa pilih kursi & jumlah peserta bebas), dan link Reguler untuk Baris 3–15.
                 </p>
               </div>
 
@@ -458,10 +462,10 @@ export default function PanitiaPanel({ onBack }) {
                   {CONTENT.panitia.vipOccupancyLabel}
                 </p>
                 <p className="mt-1 font-serif text-3xl sm:text-4xl font-semibold text-[#9B793E] tabular-nums">
-                  {summary.vipSeatsCount}
-                  <span className="text-lg font-sans text-[#6B5B75]">
+                  {summary.vipGuestsCount ?? summary.vipSeatsCount}
+                  <span className="text-sm font-sans font-medium text-[#6B5B75]">
                     {" "}
-                    / {TOTAL_VIP_SEATS}
+                    orang
                   </span>
                 </p>
               </div>
@@ -504,7 +508,7 @@ export default function PanitiaPanel({ onBack }) {
                   className="min-h-[44px] px-3.5 py-2 rounded-lg border border-[#D5CEDB] bg-white text-sm text-[#1A0B22] focus:outline-none focus:ring-2 focus:ring-[#8A00B8]/20 focus:border-[#8A00B8]"
                 >
                   <option value="ALL">{CONTENT.panitia.allTiersLabel}</option>
-                  <option value="vip">VIP (Baris 1–2)</option>
+                  <option value="vip">VIP (Area Khusus)</option>
                   <option value="reguler">Reguler (Baris 3–15)</option>
                 </select>
 
@@ -596,6 +600,8 @@ export default function PanitiaPanel({ onBack }) {
                             {Array.isArray(row.kursiLabels) &&
                             row.kursiLabels.length > 0
                               ? row.kursiLabels.join(", ")
+                              : row.kategoriTamu === "vip"
+                              ? "Area VIP (tanpa kursi)"
                               : "–"}
                           </td>
                           <td className="py-4 px-4 text-right font-semibold text-[#8A00B8] tabular-nums">
@@ -640,11 +646,15 @@ export default function PanitiaPanel({ onBack }) {
                         </span>
                       </div>
                       {Array.isArray(row.kursiLabels) &&
-                        row.kursiLabels.length > 0 && (
-                          <p className="text-sm font-medium text-[#0A0010] tabular-nums">
-                            Kursi: {row.kursiLabels.join(", ")}
-                          </p>
-                        )}
+                      row.kursiLabels.length > 0 ? (
+                        <p className="text-sm font-medium text-[#0A0010] tabular-nums">
+                          Kursi: {row.kursiLabels.join(", ")}
+                        </p>
+                      ) : row.kategoriTamu === "vip" ? (
+                        <p className="text-sm font-medium text-[#9B793E]">
+                          Area VIP (tanpa kursi)
+                        </p>
+                      ) : null}
                       <p className="text-sm text-[#1A0B22] tabular-nums">
                         {row.nomorHp} ·{" "}
                         <span className="text-[#6B5B75]">{row.sumberUndangan}</span>
