@@ -74,19 +74,19 @@ export const SEAT_SECTIONS: readonly SeatSectionConfig[] = [
     cols: 7,
     row12Cols: 0,
     row18Cols: 4,
-    recommendedTotalSeats: 77, // 60 Panitia + 17 Reguler
+    recommendedTotalSeats: 77, // 56 Panitia + 21 Reguler (3 baris penuh di belakang panitia)
     overflowTotalSeats: 39, // 5*7 + 4 = 39 Reguler
   },
 ] as const;
 
 export const TOTAL_VIP_SEATS = 39; // Blok 2 (21) + Blok 3 (18), Baris 1-3
-export const TOTAL_PANITIA_SEATS = 60; // Blok 4 Baris 1-8 (56) + Baris 9 kursi 1-4 (4)
-export const RECOMMENDED_REGULAR_SEATS = 201; // D1(80) + D2(56) + D3(48) + D4(17)
+export const TOTAL_PANITIA_SEATS = 56; // Blok 4 Baris 1-8 (8 * 7 = 56)
+export const RECOMMENDED_REGULAR_SEATS = 205; // D1(80) + D2(56) + D3(48) + D4(21)
 export const OVERFLOW_REGULAR_SEATS = 150; // Baris 13-18: D1(39) + D2(39) + D3(33) + D4(39)
 export const TOTAL_RECOMMENDED_SEATS =
   TOTAL_VIP_SEATS + TOTAL_PANITIA_SEATS + RECOMMENDED_REGULAR_SEATS; // 300
 export const TOTAL_REGULAR_SEATS =
-  RECOMMENDED_REGULAR_SEATS + OVERFLOW_REGULAR_SEATS; // 351
+  RECOMMENDED_REGULAR_SEATS + OVERFLOW_REGULAR_SEATS; // 355
 export const TOTAL_SEATS = TOTAL_RECOMMENDED_SEATS + OVERFLOW_REGULAR_SEATS; // 450
 
 const ACTIVE_SEAT_ID_REGEX = /^D([1-4])-(0[1-9]|1[0-8])-0([1-7])$/;
@@ -111,7 +111,7 @@ export function getSeatZoneTier(row: number): SeatZoneTier {
 
 /**
  * Mengembalikan jenis sel kursi pada denah 4 blok (7 - 7 - 6 - 7) tanpa pilar:
- * - Zona utama: 300 kursi (Baris 1-12) -> 39 VIP + 60 Panitia & Pengisi + 201 Reguler
+ * - Zona utama: 300 kursi (Baris 1-12) -> 39 VIP + 56 Panitia & Pengisi + 205 Reguler
  * - Zona cadangan: 150 kursi (Baris 13-18)
  */
 export function getSeatCellKind(
@@ -138,7 +138,7 @@ export function getSeatCellKind(
   }
 
   if (sectionId === "d4") {
-    if (row <= 8 || (row === 9 && col <= 4)) {
+    if (row <= 8) {
       return "panitia";
     }
     return "reguler";

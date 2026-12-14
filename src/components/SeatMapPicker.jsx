@@ -44,7 +44,7 @@ function sectionHasRowCells(section, row) {
 
 /**
  * Denah interaktif 4 blok (7 - 7 - 6 - 7) tanpa pilar dengan gambar panggung:
- * - Zona utama 300 kursi (Baris 1-12): 39 VIP + 60 Panitia & Pengisi + 201 Reguler.
+ * - Zona utama 300 kursi (Baris 1-12): 39 VIP + 56 Panitia & Pengisi + 205 Reguler.
  * - Baris 13-18 otomatis terbuka saat seluruh kursi Reguler pada area 300 terisi penuh.
  */
 export default function SeatMapPicker({

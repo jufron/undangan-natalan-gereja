@@ -26,6 +26,7 @@ export const EVENT = {
   vipMaxGuests: 100, // batas pengaman peserta VIP per undangan (tidak dibatasi 3)
 };
 
-// Flag musik latar (set true jika file public/audio/bgm.mp3 sudah tersedia)
-export const ENABLE_MUSIC = false;
-export const MUSIC_SRC = "/audio/bgm.mp3";
+// Musik latar undangan
+export const ENABLE_MUSIC = true;
+export const MUSIC_SRC =
+  "/assets/aistudio/mariah-carey-all-i-want-for-christmas-is-you-make-my-wish-come-true-edition_m10B59sr_aca46792.mp3";

@@ -126,10 +126,10 @@ export const CONTENT = {
         "Untuk undangan VIP, Anda tidak perlu memilih atau mengisi nomor kursi. Tempat duduk akan disiapkan dan diarahkan oleh panitia di area VIP.",
       panitiaNoSeatTitle: "Area Duduk Panitia & Pengisi",
       panitiaNoSeatBody:
-        "Untuk undangan Panitia & Pengisi Acara, Anda tidak perlu memilih atau mengisi nomor kursi. Tempat duduk sudah disediakan di area Panitia (Blok 4 sisi kanan, 60 kursi).",
+        "Untuk undangan Panitia & Pengisi Acara, Anda tidak perlu memilih atau mengisi nomor kursi. Tempat duduk sudah disediakan di area Panitia (Blok 4 sisi kanan, 56 kursi).",
       stageLabel: "PANGGUNG",
       vipZoneOrientation:
-        "Blok 2 & Blok 3 (Baris 1–3) merupakan Area VIP (39 kursi) · Blok 4 sisi kanan depan merupakan Area Panitia & Pengisi (60 kursi)",
+        "Blok 2 & Blok 3 (Baris 1–3) merupakan Area VIP (39 kursi) · Blok 4 sisi kanan depan merupakan Area Panitia & Pengisi (56 kursi)",
       regulerBehindOrientation: "Area Reguler tersedia pada kursi berwarna putih.",
       selectedEmpty: "Belum ada kursi dipilih.",
       clearSelection: "Ulangi pilihan kursi",

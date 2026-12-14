@@ -184,7 +184,7 @@
     },
     "SeatLock": {
       "title": "SeatLock",
-      "description": "Penanda keterisian kursi Reguler non-PII pada denah 4 blok (7-7-6-7 tanpa pilar, 300 kursi utama [39 VIP + 60 Panitia + 201 Reguler] serta 150 kursi tambahan yang terbuka saat 300 kursi penuh) untuk mencegah bentrok kursi secara atomik.",
+      "description": "Penanda keterisian kursi Reguler non-PII pada denah 4 blok (7-7-6-7 tanpa pilar, 300 kursi utama [39 VIP + 56 Panitia + 205 Reguler] serta 150 kursi tambahan yang terbuka saat 300 kursi penuh) untuk mencegah bentrok kursi secara atomik.",
       "type": "object",
       "properties": {
         "tier": {

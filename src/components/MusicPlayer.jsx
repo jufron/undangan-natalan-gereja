@@ -13,13 +13,62 @@ export default function MusicPlayer() {
 
 function MusicPlayerInner() {
   const audioRef = useRef(null);
+  const buttonRef = useRef(null);
+  const manualPauseRef = useRef(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const [isAvailable, setIsAvailable] = useState(true);
 
   useEffect(() => {
     const audio = audioRef.current;
-    if (!audio) return;
+    if (!audio) return undefined;
     audio.volume = 0.45;
+
+    let interactionListenerAttached = false;
+
+    const detachInteractionListeners = () => {
+      if (!interactionListenerAttached) return;
+      interactionListenerAttached = false;
+      window.removeEventListener("pointerdown", handleFirstInteraction);
+      window.removeEventListener("keydown", handleFirstInteraction);
+    };
+
+    const tryAutoPlay = async () => {
+      if (manualPauseRef.current) {
+        detachInteractionListeners();
+        return;
+      }
+      try {
+        await audio.play();
+        setIsPlaying(true);
+        detachInteractionListeners();
+      } catch {
+        if (!interactionListenerAttached && !manualPauseRef.current) {
+          interactionListenerAttached = true;
+          window.addEventListener("pointerdown", handleFirstInteraction, {
+            passive: true,
+          });
+          window.addEventListener("keydown", handleFirstInteraction);
+        }
+      }
+    };
+
+    function handleFirstInteraction(event) {
+      if (
+        event.type === "pointerdown" &&
+        buttonRef.current &&
+        buttonRef.current.contains(event.target)
+      ) {
+        return;
+      }
+      void tryAutoPlay();
+    }
+
+    void tryAutoPlay();
+
+    return () => {
+      detachInteractionListeners();
+      audio.pause();
+    };
   }, []);
 
   if (!isAvailable) {
@@ -30,12 +79,14 @@ function MusicPlayerInner() {
     const audio = audioRef.current;
     if (!audio) return;
 
-    if (isPlaying) {
+    if (!audio.paused) {
+      manualPauseRef.current = true;
       audio.pause();
       setIsPlaying(false);
       return;
     }
 
+    manualPauseRef.current = false;
     try {
       await audio.play();
       setIsPlaying(true);
@@ -50,10 +101,13 @@ function MusicPlayerInner() {
         ref={audioRef}
         src={MUSIC_SRC}
         loop
-        preload="metadata"
+        preload="auto"
+        onPlay={() => setIsPlaying(true)}
+        onPause={() => setIsPlaying(false)}
         onError={() => setIsAvailable(false)}
       />
       <button
+        ref={buttonRef}
         type="button"
         onClick={togglePlay}
         aria-label={

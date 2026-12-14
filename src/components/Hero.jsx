@@ -15,7 +15,8 @@ import {
   StarOfBethlehem,
 } from "./ChristmasOrnaments";
 
-const HERO_PHOTO_SRC = "/assets/aistudio/1794754123259_ed81ccbc.jpg";
+const HERO_PHOTO_SRC =
+  "/assets/aistudio/WhatsApp_Image_2026-12-14_at_22.43.17_asd_680210ff.jpeg";
 
 export default function Hero({ guestName = "" }) {
   const heroRef = useRef(null);
@@ -110,10 +111,10 @@ export default function Hero({ guestName = "" }) {
             ) : (
               <img
                 src={HERO_PHOTO_SRC}
-                alt="Suasana penyalaan lilin dalam Ibadah Perayaan Natal Bersama Gereja Kristen Kemah Daud Bali"
+                alt="Kebersamaan keluarga besar dan kaum muda Gereja Kristen Kemah Daud Bali"
                 referrerPolicy="no-referrer"
                 onError={() => setHeroImgFailed(true)}
-                className="w-full h-full object-cover object-[50%_26%]"
+                className="w-full h-full object-cover object-[50%_45%]"
               />
             )}
           </div>
