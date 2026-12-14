@@ -25,7 +25,11 @@ import {
   buildInvitationLink,
   buildRegistrationCode,
   getShortUidCode,
+  OVERFLOW_REGULAR_SEATS,
+  RECOMMENDED_REGULAR_SEATS,
+  TOTAL_RECOMMENDED_SEATS,
   TOTAL_REGULAR_SEATS,
+  TOTAL_SEATS,
 } from "../utils/seats";
 import { CONTENT } from "../config/content";
 import LogoMark from "./LogoMark";
@@ -396,7 +400,7 @@ export default function PanitiaPanel({ onBack }) {
                   Tautan Undangan Berbeda (VIP vs Reguler)
                 </p>
                 <p className="text-xs sm:text-sm text-[#6B5B75] mt-0.5">
-                  Bagikan link VIP untuk tamu VIP (tanpa pilih kursi & jumlah peserta bebas), dan link Reguler untuk Baris 3–15.
+                  Bagikan link VIP untuk tamu VIP (tanpa pilih kursi &amp; jumlah peserta bebas), dan link Reguler untuk denah 4 deret (7–7–6–7) kapasitas 450 kursi.
                 </p>
               </div>
 
@@ -437,7 +441,7 @@ export default function PanitiaPanel({ onBack }) {
               </div>
             </div>
 
-            {/* 4 metrik ringkasan: Pendaftar, Peserta, Kursi VIP (/40), Kursi Reguler (/260) */}
+            {/* 4 metrik ringkasan: Pendaftar, Peserta, Peserta VIP, Kursi Reguler (450 kapasitas total) */}
             <div className="grid grid-cols-2 sm:grid-cols-4 border-y border-[#E9E6EC] divide-y sm:divide-y-0 sm:divide-x divide-[#E9E6EC]">
               <div className="py-5 pr-4">
                 <p className="text-xs font-medium text-[#6B5B75]">
@@ -481,6 +485,9 @@ export default function PanitiaPanel({ onBack }) {
                     / {TOTAL_REGULAR_SEATS}
                   </span>
                 </p>
+                <p className="mt-1 text-[11px] text-[#6B5B75] tabular-nums">
+                  Kursi konsumsi: {Math.min(summary.regulerSeatsCount, RECOMMENDED_REGULAR_SEATS)}/{RECOMMENDED_REGULAR_SEATS} · Total {TOTAL_SEATS} ({TOTAL_RECOMMENDED_SEATS} + {OVERFLOW_REGULAR_SEATS})
+                </p>
               </div>
             </div>
 
@@ -509,7 +516,7 @@ export default function PanitiaPanel({ onBack }) {
                 >
                   <option value="ALL">{CONTENT.panitia.allTiersLabel}</option>
                   <option value="vip">VIP (Area Khusus)</option>
-                  <option value="reguler">Reguler (Baris 3–15)</option>
+                  <option value="reguler">Reguler (4 Deret)</option>
                 </select>
 
                 <select

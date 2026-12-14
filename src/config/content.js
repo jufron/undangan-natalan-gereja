@@ -19,7 +19,7 @@ export const CONTENT = {
       "Mohon isi data berikut satu kali saja (tanpa perlu memilih nomor kursi) untuk membuka undangan VIP Anda.",
     backButton: "Kembali ke sambutan",
     tierVipLabel: "Undangan VIP · Area Khusus",
-    tierRegulerLabel: "Undangan Reguler · Baris 3–15",
+    tierRegulerLabel: "Undangan Reguler · 4 Deret (Kiri – Kanan)",
     googleGateTitle: "Masuk dengan Akun Google",
     googleGateDescription:
       "Untuk mencegah pengisian ulang dan menjaga ketersediaan kursi, setiap akun Google hanya dapat mendaftar satu kali. Jika Anda sudah pernah mendaftar sebelumnya atau baru membersihkan cache, undangan dan nomor kursi Anda akan otomatis dipulihkan.",
@@ -71,12 +71,13 @@ export const CONTENT = {
       dateLabel: "Tanggal",
       timeLabel: "Waktu",
       locationLabel: "Tempat",
+      dressCodeLabel: "Dress Code",
       locationFallback: "Segera diumumkan",
       mapsButton: "Buka di Google Maps",
       directionsButton: "Mulai Mengemudi",
       mapEmbedTitle: "Peta lokasi SMTK Bali Star Academy di Google Maps",
     },
-    note: "Acara berlokasi di SMTK Bali Star Academy, Denpasar. Tamu cukup membawa diri dan hati yang bersukacita serta menunjukkan Undangan Digital saat registrasi. Dress code belum ditentukan.",
+    note: "Acara berlokasi di SMTK Bali Star Academy, Denpasar. Tamu cukup membawa diri dan hati yang bersukacita serta menunjukkan Undangan Digital saat registrasi. Dress code: Bebas rapi.",
   },
   rsvp: {
     title: "Konfirmasi Kehadiran",
@@ -112,22 +113,21 @@ export const CONTENT = {
     seats: {
       sectionTitle: "Pilih Nomor Kursi Anda",
       vipHelper:
-        "Anda membuka undangan kategori VIP. Denah di bawah menampilkan khusus Baris 1–2 (Sayap Kiri & Sayap Kanan). Pilih kursi sejumlah peserta Anda.",
+        "Untuk undangan VIP, tempat duduk sudah disiapkan di area VIP bagian depan (Deret 2 & Deret 3 Baris 1–3).",
       regulerHelper:
-        "Anda membuka undangan kategori Reguler. Baris 1–2 di depan khusus VIP, silakan pilih kursi pada Baris 3–15 (Sayap Kiri atau Sayap Kanan) sejumlah peserta Anda.",
+        "Denah memiliki 4 deret (7 – 7 – 6 – 7) dengan total kapasitas 450 kursi. 300 kursi pertama mendapat konsumsi; 150 kursi tambahan otomatis dibuka apabila kapasitas 300 kursi tersebut sudah terisi penuh.",
       vipNoSeatTitle: "Area Duduk Tamu VIP",
       vipNoSeatBody:
         "Untuk undangan VIP, Anda tidak perlu memilih atau mengisi nomor kursi. Tempat duduk akan disiapkan dan diarahkan oleh panitia di area VIP.",
-      stageLabel: "PANGGUNG / ALTAR IBADAH",
-      vipZoneOrientation: "Baris 1–2 di depan panggung merupakan Zona VIP (khusus undangan VIP)",
-      regulerBehindOrientation: "Baris 3–15 di belakang zona ini merupakan Zona Reguler",
-      leftWingLabel: "Sayap Kiri",
-      rightWingLabel: "Sayap Kanan",
+      stageLabel: "PANGGUNG",
+      vipZoneOrientation:
+        "Deret 2 & Deret 3 (Baris 1–3) merupakan Area VIP (39 kursi) · Deret 4 bagian depan merupakan Area Panitia & Pengisi (40 kursi)",
+      regulerBehindOrientation: "Area Reguler tersedia pada kursi berwarna putih.",
       selectedEmpty: "Belum ada kursi dipilih.",
       clearSelection: "Ulangi pilihan kursi",
-      loadingLabel: "Memuat ketersediaan 300 kursi...",
+      loadingLabel: "Memuat ketersediaan kursi...",
       zoneFullMessage:
-        "Seluruh kursi pada zona ini sudah terisi penuh. Silakan hubungi panitia untuk bantuan penempatan.",
+        "Seluruh 450 kursi (300 konsumsi + 150 tambahan) sudah terisi penuh. Silakan hubungi panitia untuk bantuan penempatan.",
     },
     submitLabel: "Kirim & Buka Undangan",
     submittingLabel: "Menyimpan data & kursi...",
@@ -205,7 +205,7 @@ export const CONTENT = {
     kicker: "Panel Panitia",
     title: "Daftar Tamu & Pemantauan Kursi",
     subtitle:
-      "Pantau daftar tamu, kategori VIP/Reguler, serta keterisian 300 kursi secara langsung dari database Firebase.",
+      "Pantau daftar tamu, kategori VIP/Reguler, serta keterisian 450 kursi (300 kursi konsumsi + 150 tambahan) dari 4 deret (7-7-6-7) secara langsung dari database Firebase.",
     backToInvitation: "Kembali ke Undangan",
     signInTitle: "Masuk sebagai Panitia",
     signInDescription:
@@ -229,6 +229,15 @@ export const CONTENT = {
     allTiersLabel: "Semua Kategori",
     emptyMessage: "Belum ada tamu yang mengisi konfirmasi kehadiran.",
     noMatchMessage: "Tidak ada data tamu yang sesuai dengan pencarian Anda.",
+  },
+  gallery: {
+    kicker: "Galeri Foto",
+    title: "Momen Kebersamaan Natal",
+    intro:
+      "Suasana sukacita ibadah, pujian, penyalaan lilin, dan persekutuan hangat keluarga besar gereja.",
+    closeLabel: "Tutup pratinjau foto",
+    prevLabel: "Foto sebelumnya",
+    nextLabel: "Foto berikutnya",
   },
   share: {
     title: "Ajak Keluarga dan Sahabat",

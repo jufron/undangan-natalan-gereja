@@ -184,26 +184,26 @@
     },
     "SeatLock": {
       "title": "SeatLock",
-      "description": "Penanda keterisian kursi non-PII (300 kursi: 150 kiri + 150 kanan, VIP baris 1-2, Reguler baris 3-15) untuk mencegah bentrok kursi secara atomik.",
+      "description": "Penanda keterisian kursi Reguler non-PII pada denah 4 deret (7-7-6-7 tanpa pilar, total 450 kursi ruangan: 300 kursi dapat konsumsi [39 VIP + 40 Panitia + 221 Reguler] serta 150 kursi tambahan yang terbuka saat 300 kursi penuh) untuk mencegah bentrok kursi secara atomik.",
       "type": "object",
       "properties": {
         "tier": {
           "type": "string",
-          "description": "Zona kursi: vip (Baris 1-2) atau reguler (Baris 3-15).",
-          "enum": ["vip", "reguler"]
+          "description": "Zona kursi yang dapat dipilih tamu: reguler.",
+          "enum": ["reguler"]
         },
         "side": {
           "type": "string",
-          "description": "Sayap auditorium: kiri atau kanan.",
-          "enum": ["kiri", "kanan"]
+          "description": "Posisi deret ruangan: d1 (Kiri), d2 (Kiri Tengah), d3 (Kanan Tengah), d4 (Kanan Pojok).",
+          "enum": ["d1", "d2", "d3", "d4"]
         },
         "row": {
           "type": "integer",
-          "description": "Nomor baris kursi (1 hingga 15)."
+          "description": "Nomor baris kursi (1 hingga 12 untuk kuota konsumsi 300 kursi; 13 hingga 18 untuk 150 kursi tambahan)."
         },
         "col": {
           "type": "integer",
-          "description": "Nomor kolom kursi dalam satu baris (1 hingga 10)."
+          "description": "Nomor kolom kursi dalam deret (1 hingga 7 untuk D1/D2/D4, 1 hingga 6 untuk D3)."
         },
         "phoneHash": {
           "type": "string",
@@ -257,7 +257,7 @@
       "schema": {
         "$ref": "#/entities/SeatLock"
       },
-      "description": "Koleksi status keterisian 300 kursi tanpa PII (ID: KIRI-01-01 s.d. KANAN-15-10) untuk tampilan ketersediaan real-time dan penguncian anti-bentrok."
+      "description": "Koleksi status keterisian kursi Reguler tanpa PII (ID: D1-01-01 s.d. D4-18-04 pada denah 4 deret 7-7-6-7 dengan kapasitas total 450 kursi) untuk tampilan ketersediaan real-time dan penguncian anti-bentrok."
     }
   }
 }

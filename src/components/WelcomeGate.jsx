@@ -263,7 +263,7 @@ function WelcomeFormStep({
   return (
     <div className="min-h-[100dvh] bg-[#FBF8FD] text-[#1A0B22] px-5 sm:px-8 lg:px-12 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(3rem,env(safe-area-inset-bottom))] overflow-x-clip">
       {/* Navigasi atas minimal dengan identitas gereja */}
-      <header className="max-w-5xl w-full mx-auto flex items-center justify-between gap-4 pb-5 border-b border-[#E9E6EC]">
+      <header className="max-w-6xl w-full mx-auto flex items-center justify-between gap-4 pb-5 border-b border-[#E9E6EC]">
         <button
           type="button"
           onClick={onBackToWelcome}
@@ -281,7 +281,7 @@ function WelcomeFormStep({
         </div>
       </header>
 
-      <main className="max-w-5xl w-full mx-auto pt-10 sm:pt-14 pb-8">
+      <main className="max-w-6xl w-full mx-auto pt-10 sm:pt-14 pb-8">
         {!authReady || checkingRsvp ? (
           <div className="py-16 flex items-center justify-center gap-3 text-sm sm:text-base text-[#6B5B75]">
             <Loader2 className="w-5 h-5 animate-spin text-[#8A00B8]" aria-hidden="true" />

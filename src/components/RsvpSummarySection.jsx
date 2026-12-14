@@ -274,6 +274,15 @@ export default function RsvpSummarySection({ session, onSignOut }) {
                 </div>
 
                 <div>
+                  <dt className="text-xs text-[#6B5B75]">
+                    {CONTENT.details.cards.dressCodeLabel}
+                  </dt>
+                  <dd className="font-medium text-[#1A0B22] mt-0.5">
+                    {EVENT.dressCode}
+                  </dd>
+                </div>
+
+                <div>
                   <dt className="text-xs text-[#6B5B75]">Nama Lengkap</dt>
                   <dd className="font-semibold text-[#0A0010] mt-0.5">{guestName}</dd>
                 </div>

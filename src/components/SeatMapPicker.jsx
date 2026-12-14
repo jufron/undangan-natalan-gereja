@@ -1,26 +1,56 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Check, Loader2, RefreshCw, X } from "lucide-react";
 import { CONTENT } from "../config/content";
 import {
-  COLS_PER_ROW,
   formatSeatId,
   formatSeatLabel,
   formatShortSeatCode,
-  getSeatTier,
-  ROWS_PER_SIDE,
-  VIP_MAX_ROW,
+  getSeatCellKind,
+  getSeatZoneTier,
+  OVERFLOW_REGULAR_SEATS,
+  OVERFLOW_START_ROW,
+  RECOMMENDED_MAX_ROW,
+  RECOMMENDED_REGULAR_SEATS,
+  SEAT_SECTIONS,
+  TOTAL_PANITIA_SEATS,
+  TOTAL_RECOMMENDED_SEATS,
+  TOTAL_ROWS,
+  TOTAL_SEATS,
+  TOTAL_VIP_SEATS,
 } from "../utils/seats";
 
-const ALL_ROWS = Array.from({ length: ROWS_PER_SIDE }, (_, i) => i + 1);
-const COLS = Array.from({ length: COLS_PER_ROW }, (_, i) => i + 1);
+const RECOMMENDED_ROWS = Array.from(
+  { length: RECOMMENDED_MAX_ROW },
+  (_, i) => i + 1
+);
+const OVERFLOW_ROWS = Array.from(
+  { length: TOTAL_ROWS - OVERFLOW_START_ROW + 1 },
+  (_, i) => OVERFLOW_START_ROW + i
+);
+
+function getSectionFlexClass(cols) {
+  return cols === 7 ? "flex-[7]" : "flex-[6]";
+}
+
+function getSectionGridClass(cols) {
+  return cols === 7 ? "grid-cols-7" : "grid-cols-6";
+}
+
+function sectionHasRowCells(section, row) {
+  for (let col = 1; col <= section.cols; col += 1) {
+    if (getSeatCellKind(section.id, row, col) !== "empty") {
+      return true;
+    }
+  }
+  return false;
+}
 
 /**
- * Denah 300 kursi interaktif fokus zona aktif (VIP Baris 1–2 atau Reguler Baris 3–15)
- * dengan pemilih Sayap Kiri/Kanan, tombol besar 48px tanpa geser samping di HP,
- * dan rincian posisi kursi yang mudah dibaca.
+ * Denah interaktif 4 deret (7 - 7 - 6 - 7) tanpa pilar dengan gambar panggung & 450 kursi:
+ * - 300 kursi konsumsi (Baris 1-12): 39 VIP + 40 Panitia & Pengisi + 221 Reguler.
+ * - 150 kursi tambahan (Baris 13-18): HANYA tampil saat seluruh kursi Reguler pada area 300 terisi penuh.
  */
 export default function SeatMapPicker({
-  tier,
   targetCount,
   selectedSeatIds,
   onChange,
@@ -30,41 +60,79 @@ export default function SeatMapPicker({
   onRefreshSeats = null,
   error,
 }) {
-  const [activeWing, setActiveWing] = useState("kiri");
+  const [activeSectionId, setActiveSectionId] = useState("d1");
   const [selectionHint, setSelectionHint] = useState("");
 
   const selectedSet = useMemo(() => new Set(selectedSeatIds), [selectedSeatIds]);
 
-  const activeRows = useMemo(
-    () => ALL_ROWS.filter((row) => getSeatTier(row) === tier),
-    [tier]
-  );
+  const { sectionStats, recommendedAvailable, overflowAvailable } = useMemo(() => {
+    const stats = {};
+    let recAvailSum = 0;
+    let overAvailSum = 0;
 
-  const wingStats = useMemo(() => {
-    const stats = {
-      kiri: { available: 0, selected: 0 },
-      kanan: { available: 0, selected: 0 },
-    };
+    for (const section of SEAT_SECTIONS) {
+      let recAvail = 0;
+      let recSelected = 0;
+      let overAvail = 0;
+      let overSelected = 0;
 
-    for (const side of ["kiri", "kanan"]) {
-      for (const row of activeRows) {
-        for (const col of COLS) {
-          const seatId = formatSeatId(side, row, col);
-          if (!occupiedSeats.has(seatId)) {
-            stats[side].available += 1;
-          }
-          if (selectedSet.has(seatId)) {
-            stats[side].selected += 1;
+      for (let row = 1; row <= TOTAL_ROWS; row += 1) {
+        const zone = getSeatZoneTier(row);
+        for (let col = 1; col <= section.cols; col += 1) {
+          if (getSeatCellKind(section.id, row, col) !== "reguler") continue;
+          const seatId = formatSeatId(section.id, row, col);
+          const isOcc = occupiedSeats.has(seatId);
+          const isSel = selectedSet.has(seatId);
+
+          if (zone === "recommended") {
+            if (!isOcc) recAvail += 1;
+            if (isSel) recSelected += 1;
+          } else {
+            if (!isOcc) overAvail += 1;
+            if (isSel) overSelected += 1;
           }
         }
       }
+
+      stats[section.id] = {
+        recommendedAvailable: recAvail,
+        recommendedSelected: recSelected,
+        overflowAvailable: overAvail,
+        overflowSelected: overSelected,
+      };
+      recAvailSum += recAvail;
+      overAvailSum += overAvail;
     }
 
-    return stats;
-  }, [activeRows, occupiedSeats, selectedSet]);
+    return {
+      sectionStats: stats,
+      recommendedAvailable: recAvailSum,
+      overflowAvailable: overAvailSum,
+    };
+  }, [occupiedSeats, selectedSet]);
 
-  const totalZoneAvailable =
-    wingStats.kiri.available + wingStats.kanan.available;
+  const isOverflowUnlocked = recommendedAvailable === 0;
+  const totalSelectableAvailable = isOverflowUnlocked
+    ? overflowAvailable
+    : recommendedAvailable;
+
+  // Jika kursi rekomendasi kembali tersedia (mis. ada pembatalan/refresh), lepas kursi tambahan
+  useEffect(() => {
+    if (loadingSeats || isOverflowUnlocked || selectedSeatIds.length === 0) {
+      return;
+    }
+    const filtered = selectedSeatIds.filter((seatId) => {
+      const parts = String(seatId).split("-");
+      const row = Number(parts[1]);
+      return Number.isInteger(row) && row <= RECOMMENDED_MAX_ROW;
+    });
+    if (filtered.length !== selectedSeatIds.length) {
+      onChange(filtered);
+    }
+  }, [isOverflowUnlocked, loadingSeats, onChange, selectedSeatIds]);
+
+  const activeSection =
+    SEAT_SECTIONS.find((s) => s.id === activeSectionId) || SEAT_SECTIONS[0];
 
   function handleSeatClick(seatId) {
     setSelectionHint("");
@@ -90,22 +158,225 @@ export default function SeatMapPicker({
     onChange([...selectedSeatIds, seatId]);
   }
 
+  function renderDesktopCell(section, row, col) {
+    const kind = getSeatCellKind(section.id, row, col);
+
+    if (kind === "empty") {
+      return (
+        <div
+          key={`${section.id}-${row}-${col}-empty`}
+          aria-hidden="true"
+          className="h-9"
+        />
+      );
+    }
+
+    if (kind === "vip") {
+      return (
+        <div
+          key={`${section.id}-${row}-${col}-vip`}
+          title={`${section.label} (${section.positionLabel}) · Baris ${row} · No. ${col} — Khusus VIP`}
+          aria-label={`${section.label} Baris ${row} No. ${col} — Area VIP`}
+          className="h-9 rounded border border-[#D97706]/50 bg-[#F59E0B]/20 text-[#92400E] flex items-center justify-center text-[10px] font-semibold select-none cursor-not-allowed"
+        >
+          VIP
+        </div>
+      );
+    }
+
+    if (kind === "panitia") {
+      return (
+        <div
+          key={`${section.id}-${row}-${col}-panitia`}
+          title={`${section.label} (${section.positionLabel}) · Baris ${row} · No. ${col} — Khusus Panitia & Pengisi`}
+          aria-label={`${section.label} Baris ${row} No. ${col} — Area Panitia & Pengisi`}
+          className="h-9 rounded border border-[#059669]/45 bg-[#10B981]/20 text-[#065F46] flex items-center justify-center text-[10px] font-semibold select-none cursor-not-allowed"
+        >
+          P
+        </div>
+      );
+    }
+
+    const seatId = formatSeatId(section.id, row, col);
+    const isOccupied = occupiedSeats.has(seatId);
+    const isSelected = selectedSet.has(seatId);
+
+    let stateClass =
+      "border border-[#C8BDD3] bg-white text-[#1A0B22] hover:border-[#8A00B8] hover:bg-[#8A00B8]/8 cursor-pointer";
+    if (isOccupied) {
+      stateClass =
+        "border border-[#E9E6EC] bg-[#E9E6EC] text-[#6B5B75]/75 cursor-not-allowed";
+    } else if (isSelected) {
+      stateClass =
+        "border-2 border-[#3B0052] bg-[#8A00B8] text-white font-semibold cursor-pointer shadow-xs";
+    }
+
+    return (
+      <button
+        key={seatId}
+        type="button"
+        disabled={isOccupied}
+        onClick={() => handleSeatClick(seatId)}
+        title={`${formatSeatLabel(seatId)} — ${
+          isOccupied ? "Sudah terisi" : isSelected ? "Dipilih" : "Tersedia"
+        }`}
+        aria-pressed={isSelected}
+        aria-label={`${formatSeatLabel(seatId)} — ${
+          isOccupied ? "Sudah terisi" : isSelected ? "Dipilih" : "Tersedia"
+        }`}
+        className={`h-9 rounded text-[11px] font-semibold tabular-nums flex items-center justify-center transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#8A00B8] ${stateClass}`}
+      >
+        {isOccupied ? (
+          <X className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+        ) : isSelected ? (
+          <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+        ) : (
+          <span>{col}</span>
+        )}
+      </button>
+    );
+  }
+
+  function renderMobileCell(section, row, col) {
+    const kind = getSeatCellKind(section.id, row, col);
+
+    if (kind === "empty") {
+      return (
+        <div
+          key={`m-${section.id}-${row}-${col}-empty`}
+          aria-hidden="true"
+          className="min-h-[44px]"
+        />
+      );
+    }
+
+    if (kind === "vip") {
+      return (
+        <div
+          key={`m-${section.id}-${row}-${col}-vip`}
+          aria-label={`${section.label} Baris ${row} No. ${col} — Area VIP`}
+          className="min-h-[44px] rounded-md border border-[#D97706]/50 bg-[#F59E0B]/20 text-[#92400E] flex items-center justify-center text-[10px] font-semibold select-none cursor-not-allowed"
+        >
+          VIP
+        </div>
+      );
+    }
+
+    if (kind === "panitia") {
+      return (
+        <div
+          key={`m-${section.id}-${row}-${col}-panitia`}
+          aria-label={`${section.label} Baris ${row} No. ${col} — Area Panitia & Pengisi`}
+          className="min-h-[44px] rounded-md border border-[#059669]/45 bg-[#10B981]/20 text-[#065F46] flex items-center justify-center text-[10px] font-semibold select-none cursor-not-allowed"
+        >
+          Panitia
+        </div>
+      );
+    }
+
+    const seatId = formatSeatId(section.id, row, col);
+    const shortCode = formatShortSeatCode(seatId);
+    const isOccupied = occupiedSeats.has(seatId);
+    const isSelected = selectedSet.has(seatId);
+
+    let stateClass =
+      "border border-[#C8BDD3] bg-white text-[#1A0B22] hover:border-[#8A00B8] hover:bg-[#8A00B8]/8 cursor-pointer";
+    if (isOccupied) {
+      stateClass =
+        "border border-[#E9E6EC] bg-[#E9E6EC] text-[#6B5B75]/75 cursor-not-allowed";
+    } else if (isSelected) {
+      stateClass =
+        "border-2 border-[#3B0052] bg-[#8A00B8] text-white font-semibold cursor-pointer shadow-xs";
+    }
+
+    return (
+      <button
+        key={`m-${seatId}`}
+        type="button"
+        disabled={isOccupied}
+        onClick={() => handleSeatClick(seatId)}
+        aria-pressed={isSelected}
+        aria-label={`${formatSeatLabel(seatId)} — ${
+          isOccupied ? "Sudah terisi" : isSelected ? "Dipilih" : "Tersedia"
+        }`}
+        className={`min-h-[44px] px-1 py-1 rounded-md text-[11px] font-semibold tabular-nums flex flex-col items-center justify-center gap-0.5 transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#8A00B8] ${stateClass}`}
+      >
+        {isOccupied ? (
+          <>
+            <X className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span className="text-[9px] font-normal">Terisi</span>
+          </>
+        ) : isSelected ? (
+          <>
+            <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span>{shortCode}</span>
+          </>
+        ) : (
+          <span>{shortCode}</span>
+        )}
+      </button>
+    );
+  }
+
+  function renderDesktopRows(rowList) {
+    return rowList.map((row) => (
+      <div key={`desktop-row-${row}`} className="flex items-center gap-4">
+        <div className="w-8 shrink-0 text-right text-xs font-semibold text-[#6B5B75] tabular-nums">
+          {row}
+        </div>
+        {SEAT_SECTIONS.map((section) => (
+          <div
+            key={`desktop-${section.id}-${row}`}
+            className={`${getSectionFlexClass(section.cols)} grid ${getSectionGridClass(
+              section.cols
+            )} gap-1`}
+          >
+            {Array.from({ length: section.cols }, (_, idx) =>
+              renderDesktopCell(section, row, idx + 1)
+            )}
+          </div>
+        ))}
+      </div>
+    ));
+  }
+
+  function renderMobileRows(rowList) {
+    return rowList
+      .filter((row) => sectionHasRowCells(activeSection, row))
+      .map((row) => (
+        <div
+          key={`mobile-${activeSection.id}-row-${row}`}
+          className="space-y-1.5 py-2 border-b border-[#E9E6EC]/80 last:border-b-0"
+        >
+          <div className="flex items-center justify-between text-xs">
+            <span className="font-semibold text-[#0A0010] tabular-nums">
+              Baris {row}
+            </span>
+            <span className="text-[11px] text-[#6B5B75]">
+              {activeSection.label} · {activeSection.positionLabel}
+            </span>
+          </div>
+          <div className={`grid gap-1.5 ${getSectionGridClass(activeSection.cols)}`}>
+            {Array.from({ length: activeSection.cols }, (_, idx) =>
+              renderMobileCell(activeSection, row, idx + 1)
+            )}
+          </div>
+        </div>
+      ));
+  }
+
   return (
     <div className="pt-8 border-t border-[#E9E6EC] space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <p className="text-xs font-semibold tracking-[0.12em] text-[#9B793E] mb-1">
-            {tier === "vip"
-              ? CONTENT.welcome.tierVipLabel
-              : CONTENT.welcome.tierRegulerLabel}
+            {CONTENT.welcome.tierRegulerLabel}
           </p>
           <h3 className="font-serif text-2xl sm:text-3xl font-semibold text-[#0A0010] tracking-tight">
             {CONTENT.rsvp.seats.sectionTitle}
           </h3>
           <p className="mt-1.5 text-sm text-[#6B5B75] leading-relaxed max-w-2xl">
-            {tier === "vip"
-              ? CONTENT.rsvp.seats.vipHelper
-              : CONTENT.rsvp.seats.regulerHelper}
+            {CONTENT.rsvp.seats.regulerHelper}
           </p>
         </div>
 
@@ -144,25 +415,76 @@ export default function SeatMapPicker({
         </div>
       </div>
 
-      {/* Legenda status kursi (bentuk + kode + label teks, bukan warna saja) */}
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-2.5 text-xs sm:text-sm text-[#6B5B75] py-3 border-y border-[#E9E6EC]">
+      {/* Ringkasan Kapasitas Ruangan 450 Kursi (300 Dapat Konsumsi + 150 Tambahan) */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 border-y border-[#E9E6EC] divide-y sm:divide-y-0 sm:divide-x divide-[#E9E6EC]">
+        <div className="py-3.5 sm:pr-4">
+          <p className="text-[11px] font-semibold tracking-[0.08em] uppercase text-[#6B5B75]">
+            Total Kapasitas Ruangan
+          </p>
+          <p className="mt-0.5 font-serif text-xl sm:text-2xl font-semibold text-[#0A0010] tabular-nums">
+            {TOTAL_SEATS} Kursi
+          </p>
+          <p className="text-xs text-[#6B5B75]">4 Deret (7 – 7 – 6 – 7)</p>
+        </div>
+
+        <div className="py-3.5 sm:px-5">
+          <p className="text-[11px] font-semibold tracking-[0.08em] uppercase text-[#9B793E]">
+            Kursi Dapat Konsumsi
+          </p>
+          <p className="mt-0.5 font-serif text-xl sm:text-2xl font-semibold text-[#0A0010] tabular-nums">
+            {TOTAL_RECOMMENDED_SEATS} Kursi
+          </p>
+          <p className="text-xs text-[#6B5B75] tabular-nums">
+            {isOverflowUnlocked ? (
+              <span className="font-semibold text-[#7A5B21]">
+                Penuh (0 dari {RECOMMENDED_REGULAR_SEATS} Reguler tersisa)
+              </span>
+            ) : (
+              <span>
+                Tersedia{" "}
+                <strong className="text-[#8A00B8]">{recommendedAvailable}</strong>{" "}
+                dari {RECOMMENDED_REGULAR_SEATS} kursi Reguler
+              </span>
+            )}
+          </p>
+        </div>
+
+        <div className="py-3.5 sm:pl-5">
+          <p className="text-[11px] font-semibold tracking-[0.08em] uppercase text-[#6B5B75]">
+            Kursi Tambahan (Baris {OVERFLOW_START_ROW}–{TOTAL_ROWS})
+          </p>
+          <p className="mt-0.5 font-serif text-xl sm:text-2xl font-semibold text-[#0A0010] tabular-nums">
+            {OVERFLOW_REGULAR_SEATS} Kursi
+          </p>
+          <p className="text-xs text-[#6B5B75] tabular-nums">
+            {isOverflowUnlocked ? (
+              <span>
+                Terbuka ·{" "}
+                <strong className="text-[#8A00B8]">{overflowAvailable}</strong>{" "}
+                kursi tersedia
+              </span>
+            ) : (
+              "Dibuka otomatis jika kapasitas 300 penuh"
+            )}
+          </p>
+        </div>
+      </div>
+
+      {/* Legenda status kursi & zona ruangan (tanpa pilar) */}
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2.5 text-xs sm:text-sm text-[#6B5B75] pb-3 border-b border-[#E9E6EC]">
         <div className="inline-flex items-center gap-2">
           <span
-            className={`px-2 h-6 rounded border bg-white inline-flex items-center justify-center text-[11px] font-semibold text-[#1A0B22] tabular-nums ${
-              tier === "vip" ? "border-[#9B793E]" : "border-[#C8BDD3]"
-            }`}
+            className="px-2 h-6 rounded border border-[#C8BDD3] bg-white inline-flex items-center justify-center text-[11px] font-semibold text-[#1A0B22] tabular-nums"
             aria-hidden="true"
           >
-            B{tier === "vip" ? "1·01" : "3·01"}
+            1
           </span>
-          <span>Tersedia ({tier === "vip" ? "VIP" : "Reguler"})</span>
+          <span>Tersedia</span>
         </div>
 
         <div className="inline-flex items-center gap-2">
           <span
-            className={`px-2 h-6 rounded text-white inline-flex items-center justify-center gap-1 text-[11px] font-semibold ${
-              tier === "vip" ? "bg-[#9B793E]" : "bg-[#8A00B8]"
-            }`}
+            className="px-2 h-6 rounded bg-[#8A00B8] text-white inline-flex items-center justify-center gap-1 text-[11px] font-semibold"
             aria-hidden="true"
           >
             <Check className="w-3 h-3" />
@@ -181,6 +503,26 @@ export default function SeatMapPicker({
           </span>
           <span>Sudah Dipesan</span>
         </div>
+
+        <div className="inline-flex items-center gap-2">
+          <span
+            className="px-2 h-6 rounded border border-[#D97706]/50 bg-[#F59E0B]/20 text-[#92400E] inline-flex items-center justify-center text-[11px] font-semibold"
+            aria-hidden="true"
+          >
+            VIP
+          </span>
+          <span>VIP ({TOTAL_VIP_SEATS})</span>
+        </div>
+
+        <div className="inline-flex items-center gap-2">
+          <span
+            className="px-2 h-6 rounded border border-[#059669]/45 bg-[#10B981]/20 text-[#065F46] inline-flex items-center justify-center text-[11px] font-semibold"
+            aria-hidden="true"
+          >
+            P
+          </span>
+          <span>Panitia &amp; Pengisi ({TOTAL_PANITIA_SEATS})</span>
+        </div>
       </div>
 
       {loadingSeats ? (
@@ -188,7 +530,7 @@ export default function SeatMapPicker({
           <Loader2 className="w-4 h-4 animate-spin text-[#8A00B8]" aria-hidden="true" />
           <span>{CONTENT.rsvp.seats.loadingLabel}</span>
         </div>
-      ) : totalZoneAvailable === 0 ? (
+      ) : isOverflowUnlocked && totalSelectableAvailable === 0 ? (
         <div
           role="alert"
           className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
@@ -197,177 +539,272 @@ export default function SeatMapPicker({
         </div>
       ) : (
         <div className="space-y-5">
-          {/* Orientasi Panggung & Zona Depan */}
-          <div className="space-y-2">
-            <div className="border-y border-[#0A0010]/20 bg-white py-3 text-center">
-              <p className="text-xs sm:text-sm font-semibold tracking-[0.2em] text-[#0A0010]">
-                {CONTENT.rsvp.seats.stageLabel}
-              </p>
-            </div>
-            {tier === "reguler" && (
-              <p className="text-center text-xs text-[#9B793E] font-medium py-1.5 border-b border-dashed border-[#D6B87A]/70">
-                {CONTENT.rsvp.seats.vipZoneOrientation}
-              </p>
-            )}
-          </div>
-
-          {/* Pemilih Sayap Kiri / Sayap Kanan (Fokus 1 sayap penuh agar tombol besar & jelas di semua layar) */}
-          <div className="grid grid-cols-2 gap-1.5 p-1.5 bg-[#E9E6EC]/75 rounded-lg">
-            <button
-              type="button"
-              onClick={() => setActiveWing("kiri")}
-              className={`min-h-[48px] px-3 py-2 rounded-md text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer flex items-center justify-center gap-2 ${
-                activeWing === "kiri"
-                  ? "bg-white text-[#0A0010] shadow-xs"
-                  : "text-[#6B5B75] hover:text-[#1A0B22]"
-              }`}
+          {/* Gambar Panggung Sederhana */}
+          <div aria-label="Gambar Panggung" className="w-full max-w-2xl mx-auto">
+            <svg
+              viewBox="0 0 640 86"
+              role="img"
+              aria-label="Panggung ibadah di bagian depan ruangan menghadap ke jemaat"
+              className="w-full h-auto block"
             >
-              <span>{CONTENT.rsvp.seats.leftWingLabel}</span>
-              <span className="font-normal text-[#6B5B75] tabular-nums">
-                ({wingStats.kiri.available} sisa
-                {wingStats.kiri.selected > 0
-                  ? ` · ${wingStats.kiri.selected} dipilih`
-                  : ""}
-                )
-              </span>
-            </button>
+              {/* Latar panggung & tirai belakang */}
+              <rect
+                x="44"
+                y="6"
+                width="552"
+                height="10"
+                rx="3"
+                fill="#0A0010"
+              />
+              {/* Tangga samping kiri & kanan */}
+              <rect
+                x="56"
+                y="54"
+                width="34"
+                height="14"
+                rx="2"
+                fill="#F3EEF7"
+                stroke="#D5CEDB"
+                strokeWidth="1.2"
+              />
+              <line x1="56" y1="61" x2="90" y2="61" stroke="#D5CEDB" strokeWidth="1" />
+              <rect
+                x="550"
+                y="54"
+                width="34"
+                height="14"
+                rx="2"
+                fill="#F3EEF7"
+                stroke="#D5CEDB"
+                strokeWidth="1.2"
+              />
+              <line x1="550" y1="61" x2="584" y2="61" stroke="#D5CEDB" strokeWidth="1" />
 
-            <button
-              type="button"
-              onClick={() => setActiveWing("kanan")}
-              className={`min-h-[48px] px-3 py-2 rounded-md text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer flex items-center justify-center gap-2 ${
-                activeWing === "kanan"
-                  ? "bg-white text-[#0A0010] shadow-xs"
-                  : "text-[#6B5B75] hover:text-[#1A0B22]"
-              }`}
-            >
-              <span>{CONTENT.rsvp.seats.rightWingLabel}</span>
-              <span className="font-normal text-[#6B5B75] tabular-nums">
-                ({wingStats.kanan.available} sisa
-                {wingStats.kanan.selected > 0
-                  ? ` · ${wingStats.kanan.selected} dipilih`
-                  : ""}
-                )
-              </span>
-            </button>
-          </div>
-
-          {/* Keterangan Arah Lorong & Baris */}
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#6B5B75] px-1">
-            <span>
-              Menampilkan:{" "}
-              <strong className="text-[#0A0010]">
-                {activeWing === "kiri"
-                  ? CONTENT.rsvp.seats.leftWingLabel
-                  : CONTENT.rsvp.seats.rightWingLabel}
-              </strong>{" "}
-              ({tier === "vip" ? `Baris 1–${VIP_MAX_ROW}` : `Baris ${VIP_MAX_ROW + 1}–${ROWS_PER_SIDE}`}, masing-masing 10 kursi)
-            </span>
-            <span className="hidden sm:inline">
-              {activeWing === "kiri"
-                ? "Kursi 1 di tepi kiri → Kursi 10 dekat lorong tengah"
-                : "Kursi 1 dekat lorong tengah → Kursi 10 di tepi kanan"}
-            </span>
-          </div>
-
-          {/* Header nomor kolom pada layar tablet/desktop */}
-          <div className="hidden sm:flex items-center gap-3 px-1">
-            <div className="w-24 shrink-0 text-xs font-semibold text-[#6B5B75]">
-              Baris
-            </div>
-            <div className="grid grid-cols-10 gap-2 flex-1 text-center text-xs font-medium text-[#6B5B75] tabular-nums">
-              {COLS.map((col) => (
-                <span key={`col-head-${col}`}>No. {col}</span>
-              ))}
-            </div>
-          </div>
-
-          {/* Deretan kursi zona aktif berukuran besar & berlabel jelas */}
-          <div className="space-y-3">
-            {activeRows.map((row) => (
-              <div
-                key={`${activeWing}-row-${row}`}
-                className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 py-2 border-b border-[#E9E6EC]/80 last:border-b-0"
+              {/* Platform panggung melengkung */}
+              <path
+                d="M 88 16 L 552 16 L 552 56 Q 320 82 88 56 Z"
+                fill="#FAF7FC"
+                stroke="#3B0052"
+                strokeOpacity="0.28"
+                strokeWidth="1.5"
+              />
+              {/* Aksen tepi depan emas */}
+              <path
+                d="M 88 56 Q 320 82 552 56"
+                fill="none"
+                stroke="#9B793E"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+              />
+              {/* Siluet mimbar kecil di tengah */}
+              <rect
+                x="304"
+                y="46"
+                width="32"
+                height="12"
+                rx="2"
+                fill="#8A00B8"
+                fillOpacity="0.16"
+                stroke="#8A00B8"
+                strokeOpacity="0.45"
+                strokeWidth="1.2"
+              />
+              <text
+                x="320"
+                y="37"
+                textAnchor="middle"
+                fill="#0A0010"
+                fontSize="13"
+                fontWeight="700"
+                letterSpacing="4"
               >
-                <div className="sm:w-24 shrink-0 flex items-baseline justify-between sm:block">
-                  <span
-                    className={`text-sm font-semibold tabular-nums ${
-                      tier === "vip" ? "text-[#9B793E]" : "text-[#0A0010]"
+                {CONTENT.rsvp.seats.stageLabel}
+              </text>
+            </svg>
+          </div>
+
+          <p className="text-center text-xs text-[#6B5B75]">
+            {CONTENT.rsvp.seats.vipZoneOrientation}
+          </p>
+
+          {!isOverflowUnlocked && recommendedAvailable < targetCount && (
+            <div
+              role="status"
+              className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-xs sm:text-sm text-amber-900"
+            >
+              Saat ini tersisa{" "}
+              <strong className="tabular-nums">{recommendedAvailable}</strong> kursi
+              pada kuota 300 kursi konsumsi (Anda membutuhkan{" "}
+              <strong className="tabular-nums">{targetCount}</strong> kursi). Area
+              tambahan {OVERFLOW_REGULAR_SEATS} kursi akan otomatis terbuka setelah
+              kapasitas 300 kursi penuh.
+            </div>
+          )}
+
+          {isOverflowUnlocked && (
+            <div
+              role="status"
+              className="rounded-lg border border-[#8A00B8]/25 bg-[#FBF8FD] px-4 py-3 text-xs sm:text-sm text-[#3B0052]"
+            >
+              Seluruh 300 kursi konsumsi telah terisi penuh.{" "}
+              <strong>
+                {OVERFLOW_REGULAR_SEATS} kursi tambahan (Baris {OVERFLOW_START_ROW}–
+                {TOTAL_ROWS})
+              </strong>{" "}
+              kini telah dibuka dan dapat dipilih.
+            </div>
+          )}
+
+          {/* TAMPILAN DESKTOP: 4 Deret Lengkap (7 - 7 - 6 - 7) Sejajar */}
+          <div className="hidden lg:block space-y-2.5">
+            {/* Header 4 Deret */}
+            <div className="flex items-end gap-4">
+              <div className="w-8 shrink-0 text-right text-[11px] font-semibold text-[#6B5B75] pb-1">
+                Brs
+              </div>
+              {SEAT_SECTIONS.map((section) => {
+                const stat = sectionStats[section.id];
+                const availCount = isOverflowUnlocked
+                  ? stat.overflowAvailable
+                  : stat.recommendedAvailable;
+                return (
+                  <div
+                    key={`head-${section.id}`}
+                    className={`${getSectionFlexClass(
+                      section.cols
+                    )} text-center pb-1.5 border-b border-[#E9E6EC]`}
+                  >
+                    <p className="text-sm font-semibold text-[#0A0010]">
+                      {section.label}
+                    </p>
+                    <p className="text-[11px] text-[#6B5B75] tabular-nums">
+                      {section.positionLabel} · {section.cols} kol ·{" "}
+                      <span className="font-semibold text-[#8A00B8]">
+                        {availCount} sisa
+                      </span>
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Zona Utama 300 Kursi Rekomendasi (Baris 1 - 12) */}
+            <div className="space-y-1.5">{renderDesktopRows(RECOMMENDED_ROWS)}</div>
+
+            {/* Zona Tambahan 150 Kursi (Baris 13 - 18): HANYA tampil saat 300 penuh */}
+            {isOverflowUnlocked && (
+              <div className="pt-4 mt-3 border-t-2 border-dashed border-[#8A00B8]/30 space-y-2">
+                <div className="flex items-center justify-between pl-12 text-xs font-semibold text-[#3B0052]">
+                  <span>
+                    Area Tambahan · {OVERFLOW_REGULAR_SEATS} Kursi (Baris{" "}
+                    {OVERFLOW_START_ROW}–{TOTAL_ROWS})
+                  </span>
+                  <span className="tabular-nums text-[#8A00B8]">
+                    {overflowAvailable} tersedia
+                  </span>
+                </div>
+                <div className="space-y-1.5">{renderDesktopRows(OVERFLOW_ROWS)}</div>
+              </div>
+            )}
+
+            {/* Ringkasan Kapasitas Bawah per Deret */}
+            <div className="flex items-center gap-4 pt-2 border-t border-[#E9E6EC]">
+              <div className="w-8 shrink-0" aria-hidden="true" />
+              {SEAT_SECTIONS.map((section) => {
+                const stat = sectionStats[section.id];
+                const shownSeats = isOverflowUnlocked
+                  ? section.recommendedTotalSeats + section.overflowTotalSeats
+                  : section.recommendedTotalSeats;
+                const availCount = isOverflowUnlocked
+                  ? stat.overflowAvailable
+                  : stat.recommendedAvailable;
+                return (
+                  <div
+                    key={`foot-${section.id}`}
+                    className={`${getSectionFlexClass(
+                      section.cols
+                    )} text-center text-xs text-[#6B5B75] tabular-nums`}
+                  >
+                    <span className="font-semibold text-[#0A0010]">
+                      {shownSeats}
+                    </span>{" "}
+                    kursi{" "}
+                    <span className="text-[#8A00B8]">({availCount} sisa)</span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* TAMPILAN PONSEL & TABLET: Pemilih 4 Deret (7 - 7 - 6 - 7) */}
+          <div className="lg:hidden space-y-4">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1.5 bg-[#E9E6EC]/75 rounded-lg">
+              {SEAT_SECTIONS.map((section) => {
+                const isActive = section.id === activeSection.id;
+                const stat = sectionStats[section.id];
+                const availCount = isOverflowUnlocked
+                  ? stat.overflowAvailable
+                  : stat.recommendedAvailable;
+                const selCount =
+                  stat.recommendedSelected + stat.overflowSelected;
+                return (
+                  <button
+                    key={`tab-${section.id}`}
+                    type="button"
+                    onClick={() => setActiveSectionId(section.id)}
+                    className={`min-h-[48px] px-2.5 py-2 rounded-md text-xs font-semibold transition-colors cursor-pointer flex flex-col items-center justify-center leading-tight ${
+                      isActive
+                        ? "bg-white text-[#0A0010] shadow-xs"
+                        : "text-[#6B5B75] hover:text-[#1A0B22]"
                     }`}
                   >
-                    Baris {row}
-                  </span>
-                  <span className="sm:block text-[11px] text-[#6B5B75]">
-                    {tier === "vip" ? "Zona VIP" : "Zona Reguler"}
-                  </span>
+                    <span>
+                      {section.label} · {section.positionLabel}
+                    </span>
+                    <span className="mt-0.5 text-[11px] font-normal text-[#6B5B75] tabular-nums">
+                      {section.cols} kol · {availCount} sisa
+                      {selCount > 0 ? ` · ${selCount} pilih` : ""}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#6B5B75] px-1">
+              <span>
+                Menampilkan:{" "}
+                <strong className="text-[#0A0010]">
+                  {activeSection.label} ({activeSection.positionLabel})
+                </strong>{" "}
+                — {activeSection.cols} kolom (
+                {isOverflowUnlocked
+                  ? `${
+                      activeSection.recommendedTotalSeats +
+                      activeSection.overflowTotalSeats
+                    } total kursi`
+                  : `${activeSection.recommendedTotalSeats} kursi konsumsi`}
+                )
+              </span>
+            </div>
+
+            <div className="space-y-2.5">
+              {renderMobileRows(RECOMMENDED_ROWS)}
+
+              {isOverflowUnlocked && (
+                <div className="pt-3 mt-2 border-t-2 border-dashed border-[#8A00B8]/30 space-y-2.5">
+                  <div className="flex items-center justify-between text-xs font-semibold text-[#3B0052] px-1">
+                    <span>
+                      Area Tambahan ({OVERFLOW_START_ROW}–{TOTAL_ROWS})
+                    </span>
+                    <span className="tabular-nums text-[#8A00B8]">
+                      {sectionStats[activeSection.id].overflowAvailable} tersedia
+                    </span>
+                  </div>
+                  {renderMobileRows(OVERFLOW_ROWS)}
                 </div>
-
-                {/* 5 kolom di ponsel (2 sub-baris rapi tanpa geser samping) & 10 kolom di desktop */}
-                <div className="grid grid-cols-5 sm:grid-cols-10 gap-2 flex-1">
-                  {COLS.map((col) => {
-                    const seatId = formatSeatId(activeWing, row, col);
-                    const shortCode = formatShortSeatCode(seatId);
-                    const isOccupied = occupiedSeats.has(seatId);
-                    const isSelected = selectedSet.has(seatId);
-
-                    let stateClass = "";
-                    if (isOccupied) {
-                      stateClass =
-                        "border border-[#E9E6EC] bg-[#E9E6EC] text-[#6B5B75]/75 cursor-not-allowed";
-                    } else if (isSelected) {
-                      stateClass =
-                        tier === "vip"
-                          ? "border-2 border-[#7A5B21] bg-[#9B793E] text-white font-semibold cursor-pointer shadow-xs"
-                          : "border-2 border-[#3B0052] bg-[#8A00B8] text-white font-semibold cursor-pointer shadow-xs";
-                    } else {
-                      stateClass =
-                        tier === "vip"
-                          ? "border border-[#9B793E]/70 bg-white text-[#0A0010] hover:border-[#9B793E] hover:bg-[#9B793E]/10 cursor-pointer"
-                          : "border border-[#C8BDD3] bg-white text-[#1A0B22] hover:border-[#8A00B8] hover:bg-[#8A00B8]/8 cursor-pointer";
-                    }
-
-                    return (
-                      <button
-                        key={seatId}
-                        type="button"
-                        disabled={isOccupied}
-                        onClick={() => handleSeatClick(seatId)}
-                        aria-pressed={isSelected}
-                        aria-label={`${formatSeatLabel(seatId)} — ${
-                          isOccupied
-                            ? "Sudah terisi"
-                            : isSelected
-                            ? "Dipilih"
-                            : "Tersedia"
-                        }`}
-                        className={`min-h-[48px] px-1.5 py-1.5 rounded-lg text-xs font-semibold tabular-nums flex flex-col items-center justify-center gap-0.5 transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#8A00B8] ${stateClass}`}
-                      >
-                        {isOccupied ? (
-                          <>
-                            <X className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                            <span className="text-[10px] font-normal">Terisi</span>
-                          </>
-                        ) : isSelected ? (
-                          <>
-                            <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                            <span>{shortCode}</span>
-                          </>
-                        ) : (
-                          <span>{shortCode}</span>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            ))}
+              )}
+            </div>
           </div>
-
-          {tier === "vip" && (
-            <p className="text-center text-xs text-[#6B5B75] pt-1">
-              {CONTENT.rsvp.seats.regulerBehindOrientation}
-            </p>
-          )}
         </div>
       )}
 

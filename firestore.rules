@@ -48,14 +48,27 @@ service cloud.firestore {
 
     function isValidSeatId(seatId) {
       return seatId is string
-        && seatId.size() >= 10
-        && seatId.size() <= 11
-        && seatId.matches('^(KIRI|KANAN)-(0[1-9]|1[0-5])-(0[1-9]|10)$');
+        && seatId.size() == 8
+        && seatId.matches('^D[1-4]-(0[1-9]|1[0-8])-0[1-7]$');
     }
 
     function isSeatMatchesTier(seatId, tier) {
-      return (tier == 'vip' && seatId.matches('^(KIRI|KANAN)-0[12]-(0[1-9]|10)$'))
-        || (tier == 'reguler' && seatId.matches('^(KIRI|KANAN)-(0[3-9]|1[0-5])-(0[1-9]|10)$'));
+      return tier == 'reguler' && (
+        // Deret 1 (Kiri, 7 kolom): Baris 1-11 & 13-17 (1-7), Baris 12 (1-3), Baris 18 (1-4)
+        seatId.matches('^D1-(0[1-9]|1[01]|1[3-7])-0[1-7]$')
+        || seatId.matches('^D1-12-0[1-3]$')
+        || seatId.matches('^D1-18-0[1-4]$')
+        // Deret 2 (Kiri Tengah, 7 kolom): Baris 1-3 VIP; Baris 4-11 & 13-17 (1-7), Baris 18 (1-4) Reguler
+        || seatId.matches('^D2-(0[4-9]|1[01]|1[3-7])-0[1-7]$')
+        || seatId.matches('^D2-18-0[1-4]$')
+        // Deret 3 (Kanan Tengah, 6 kolom): Baris 1-3 VIP; Baris 4-11 & 13-17 (1-6), Baris 18 (1-3) Reguler
+        || seatId.matches('^D3-(0[4-9]|1[01]|1[3-7])-0[1-6]$')
+        || seatId.matches('^D3-18-0[1-3]$')
+        // Deret 4 (Kanan Pojok, 7 kolom): Baris 1-5 & 6(1-5) Panitia; Baris 6(6-7), Baris 7-11 & 13-17 (1-7), Baris 18 (1-4) Reguler
+        || seatId.matches('^D4-06-0[67]$')
+        || seatId.matches('^D4-(0[7-9]|1[01]|1[3-7])-0[1-7]$')
+        || seatId.matches('^D4-18-0[1-4]$')
+      );
     }
 
     function isValidHashLock(data) {
@@ -72,14 +85,19 @@ service cloud.firestore {
         && data.tier is string
         && data.tier == 'reguler'
         && data.side is string
-        && data.side in ['kiri', 'kanan']
+        && data.side in ['d1', 'd2', 'd3', 'd4']
         && data.row is int
-        && data.row >= 3
-        && data.row <= 15
+        && data.row >= 1
+        && data.row <= 18
         && data.col is int
         && data.col >= 1
-        && data.col <= 10
-        && ((data.side == 'kiri' && seatId.matches('^KIRI-.*')) || (data.side == 'kanan' && seatId.matches('^KANAN-.*')))
+        && data.col <= 7
+        && (
+          (data.side == 'd1' && seatId.matches('^D1-.*'))
+          || (data.side == 'd2' && seatId.matches('^D2-.*'))
+          || (data.side == 'd3' && seatId.matches('^D3-.*'))
+          || (data.side == 'd4' && seatId.matches('^D4-.*'))
+        )
         && isSeatMatchesTier(seatId, data.tier)
         && isValidHashId(data.phoneHash)
         && isValidUid(data.uid)

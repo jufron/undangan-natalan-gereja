@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { ArrowDown } from "lucide-react";
 import { EVENT } from "../config/event";
 import { CONTENT } from "../config/content";
@@ -12,8 +12,11 @@ import {
   StarOfBethlehem,
 } from "./ChristmasOrnaments";
 
+const HERO_PHOTO_SRC = "/assets/aistudio/1794754123259_ed81ccbc.jpg";
+
 export default function Hero({ guestName = "" }) {
   const heroRef = useRef(null);
+  const [heroImgFailed, setHeroImgFailed] = useState(false);
 
   const locationDisplay =
     EVENT.locationName && EVENT.locationName.trim()
@@ -75,8 +78,29 @@ export default function Hero({ guestName = "" }) {
         </p>
       </div>
 
+      {/* Foto utama ibadah lilin Natal di bagian paling atas Hero */}
+      <div className="relative z-10 max-w-5xl w-full mx-auto pt-6 sm:pt-8">
+        <Reveal>
+          <div className="w-full h-[220px] sm:h-[320px] lg:h-[390px] rounded-2xl overflow-hidden border border-[#E9E6EC] bg-[#160521]">
+            {heroImgFailed ? (
+              <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-[#2A0540] via-[#160521] to-[#0A0010] text-[#E7CF9B]">
+                <StarOfBethlehem className="w-12 h-12 opacity-60" />
+              </div>
+            ) : (
+              <img
+                src={HERO_PHOTO_SRC}
+                alt="Suasana penyalaan lilin dalam Ibadah Perayaan Natal Bersama Gereja Kristen Kemah Daud Bali"
+                referrerPolicy="no-referrer"
+                onError={() => setHeroImgFailed(true)}
+                className="w-full h-full object-cover object-[50%_26%]"
+              />
+            )}
+          </div>
+        </Reveal>
+      </div>
+
       {/* Komposisi utama editorial asimetris 12-kolom dengan kedalaman parallax halus */}
-      <div className="relative z-10 max-w-5xl w-full mx-auto my-auto py-10 sm:py-14">
+      <div className="relative z-10 max-w-5xl w-full mx-auto my-auto py-8 sm:py-10">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-end">
           {/* Kolom kiri: Sapaan personal & judul monumental */}
           <ParallaxLayer
@@ -99,11 +123,11 @@ export default function Hero({ guestName = "" }) {
                 )}
               </div>
 
-              <h1 className="font-serif font-semibold text-[#0A0010] leading-[1.05] tracking-tight text-[clamp(2.5rem,6vw,4.75rem)] text-balance">
+              <h1 className="font-serif font-semibold text-[#0A0010] leading-[1.05] tracking-tight text-[clamp(2.4rem,5.5vw,4.5rem)] text-balance">
                 {CONTENT.hero.title}
               </h1>
 
-              <div className="flex items-center gap-2 mt-7" aria-hidden="true">
+              <div className="flex items-center gap-2 mt-6" aria-hidden="true">
                 <span className="w-12 h-[2px] bg-[#8A00B8]" />
                 <span className="w-6 h-[2px] bg-[#9B793E]" />
               </div>

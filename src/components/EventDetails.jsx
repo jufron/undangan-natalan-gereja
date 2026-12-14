@@ -53,9 +53,9 @@ export default function EventDetails() {
         </Reveal>
 
         <Reveal delay={0.05}>
-          <div className="grid grid-cols-1 md:grid-cols-3 border-y border-[#E9E6EC] divide-y md:divide-y-0 md:divide-x divide-[#E9E6EC]">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-y-7 sm:gap-x-8 lg:gap-0 border-y border-[#E9E6EC] py-7 lg:py-0 lg:divide-x lg:divide-[#E9E6EC]">
             {/* 01. Tanggal */}
-            <div className="py-7 md:py-8 md:pr-8">
+            <div className="lg:py-8 lg:pr-6">
               <p className="text-xs font-semibold tracking-[0.14em] text-[#9B793E] mb-2">
                 01. {CONTENT.details.cards.dateLabel}
               </p>
@@ -65,7 +65,7 @@ export default function EventDetails() {
             </div>
 
             {/* 02. Waktu */}
-            <div className="py-7 md:py-8 md:px-8">
+            <div className="lg:py-8 lg:px-6">
               <p className="text-xs font-semibold tracking-[0.14em] text-[#9B793E] mb-2">
                 02. {CONTENT.details.cards.timeLabel}
               </p>
@@ -75,7 +75,7 @@ export default function EventDetails() {
             </div>
 
             {/* 03. Tempat */}
-            <div className="py-7 md:py-8 md:pl-8 flex flex-col justify-between gap-4">
+            <div className="lg:py-8 lg:px-6 flex flex-col justify-between gap-4">
               <div>
                 <p className="text-xs font-semibold tracking-[0.14em] text-[#9B793E] mb-2">
                   03. {CONTENT.details.cards.locationLabel}
@@ -89,6 +89,16 @@ export default function EventDetails() {
                   </p>
                 )}
               </div>
+            </div>
+
+            {/* 04. Dress Code */}
+            <div className="lg:py-8 lg:pl-6">
+              <p className="text-xs font-semibold tracking-[0.14em] text-[#9B793E] mb-2">
+                04. {CONTENT.details.cards.dressCodeLabel}
+              </p>
+              <p className="text-lg sm:text-xl font-semibold text-[#1A0B22] leading-snug">
+                {EVENT.dressCode}
+              </p>
             </div>
           </div>
         </Reveal>

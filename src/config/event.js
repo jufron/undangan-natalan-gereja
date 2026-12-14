@@ -20,6 +20,7 @@ export const EVENT = {
     "https://www.google.com/maps/dir/?api=1&destination=-8.713816088825485,115.22143957382234&travelmode=driving&dir_action=navigate",
   timezoneLabel: "WITA",
   timezoneIANA: "Asia/Makassar",
+  dressCode: "Bebas Rapi",
   maxGuests: 3, // batas maksimal peserta Reguler (Anda + maks. 2 teman)
   maxCompanions: 2,
   vipMaxGuests: 100, // batas pengaman peserta VIP per undangan (tidak dibatasi 3)

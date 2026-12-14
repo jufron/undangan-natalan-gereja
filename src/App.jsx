@@ -15,6 +15,7 @@ import Hero from "./components/Hero";
 import Greeting from "./components/Greeting";
 import Countdown from "./components/Countdown";
 import EventDetails from "./components/EventDetails";
+import PhotoGallery from "./components/PhotoGallery";
 import RsvpSummarySection from "./components/RsvpSummarySection";
 import ShareSection from "./components/ShareSection";
 import Footer from "./components/Footer";
@@ -263,6 +264,7 @@ export default function App() {
         <Greeting />
         <Countdown />
         <EventDetails />
+        <PhotoGallery />
         <RsvpSummarySection
           session={session}
           onSignOut={handleGuestSignOut}
