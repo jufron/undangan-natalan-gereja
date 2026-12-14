@@ -20,6 +20,7 @@ function MusicPlayerInner() {
   const audioRef = useRef(null);
   const buttonRef = useRef(null);
   const manualPauseRef = useRef(false);
+  const playInFlightRef = useRef(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const [isAvailable, setIsAvailable] = useState(true);
 
@@ -27,39 +28,70 @@ function MusicPlayerInner() {
     const audio = audioRef.current;
     if (!audio) return undefined;
     audio.volume = 0.45;
+    audio.muted = false;
 
     let interactionListenerAttached = false;
+    let disposed = false;
+
+    const gestureEvents = [
+      "pointerdown",
+      "mousedown",
+      "touchstart",
+      "touchend",
+      "click",
+      "keydown",
+    ];
 
     const detachInteractionListeners = () => {
       if (!interactionListenerAttached) return;
       interactionListenerAttached = false;
-      window.removeEventListener("click", handleFirstInteraction, true);
-      window.removeEventListener("touchend", handleFirstInteraction, true);
-      window.removeEventListener("keydown", handleFirstInteraction, true);
+      for (const evt of gestureEvents) {
+        window.removeEventListener(evt, handleFirstInteraction, true);
+      }
     };
 
-    const tryAutoPlay = async () => {
-      if (manualPauseRef.current) {
+    const tryAutoPlay = () => {
+      if (disposed || manualPauseRef.current) {
         detachInteractionListeners();
         return;
       }
-      try {
-        await audio.play();
+
+      if (!audio.paused) {
         setIsPlaying(true);
         detachInteractionListeners();
-      } catch {
-        if (!interactionListenerAttached && !manualPauseRef.current) {
-          interactionListenerAttached = true;
-          window.addEventListener("click", handleFirstInteraction, {
-            capture: true,
-            passive: true,
+        return;
+      }
+
+      if (playInFlightRef.current) {
+        return;
+      }
+
+      playInFlightRef.current = true;
+      const playPromise = audio.play();
+
+      if (playPromise && typeof playPromise.then === "function") {
+        playPromise
+          .then(() => {
+            playInFlightRef.current = false;
+            if (!disposed) {
+              setIsPlaying(true);
+              detachInteractionListeners();
+            }
+          })
+          .catch(() => {
+            playInFlightRef.current = false;
+            if (!disposed && !interactionListenerAttached && !manualPauseRef.current) {
+              interactionListenerAttached = true;
+              for (const evt of gestureEvents) {
+                window.addEventListener(evt, handleFirstInteraction, {
+                  capture: true,
+                  passive: true,
+                });
+              }
+            }
           });
-          window.addEventListener("touchend", handleFirstInteraction, {
-            capture: true,
-            passive: true,
-          });
-          window.addEventListener("keydown", handleFirstInteraction, true);
-        }
+      } else {
+        playInFlightRef.current = false;
       }
     };
 
@@ -71,13 +103,27 @@ function MusicPlayerInner() {
       ) {
         return;
       }
-      void tryAutoPlay();
+      tryAutoPlay();
     }
 
-    void tryAutoPlay();
+    function handleMediaReady() {
+      if (audio.paused && !manualPauseRef.current) {
+        tryAutoPlay();
+      }
+    }
+
+    audio.addEventListener("loadeddata", handleMediaReady);
+    audio.addEventListener("canplay", handleMediaReady);
+    window.addEventListener("focus", handleMediaReady);
+
+    tryAutoPlay();
 
     return () => {
+      disposed = true;
       detachInteractionListeners();
+      audio.removeEventListener("loadeddata", handleMediaReady);
+      audio.removeEventListener("canplay", handleMediaReady);
+      window.removeEventListener("focus", handleMediaReady);
       audio.pause();
     };
   }, []);
