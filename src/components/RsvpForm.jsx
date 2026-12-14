@@ -15,6 +15,7 @@ import {
   RsvpValidationError,
   SeatOccupiedError,
   submitRsvpToFirestore,
+  subscribeOccupiedSeats,
 } from "../lib/rsvpService";
 import SeatMapPicker from "./SeatMapPicker";
 
@@ -58,24 +59,10 @@ export default function RsvpForm({
   const guestCountRef = useRef(null);
   const companionRefs = useRef([]);
   const seatSectionRef = useRef(null);
+  const submittingRef = useRef(false);
 
-  function applyOccupiedSeatMap(occupiedMap) {
-    setOccupiedSeats(occupiedMap);
-    setForm((prev) => {
-      const conflicting = prev.kursiIds.filter((id) => occupiedMap.has(id));
-      if (conflicting.length === 0) return prev;
-      const remaining = prev.kursiIds.filter((id) => !occupiedMap.has(id));
-      setSubmitError(
-        `Kursi ${conflicting
-          .map((id) => formatSeatLabel(id))
-          .join(", ")} baru saja dipesan tamu lain. Silakan pilih kursi pengganti.`
-      );
-      return { ...prev, kursiIds: remaining };
-    });
-  }
-
+  // Sinkronisasi real-time kursi terisi dari Firestore untuk tamu Reguler
   useEffect(() => {
-    let cancelled = false;
     if (!authUser?.uid || isVip) {
       setOccupiedSeats(new Map());
       setLoadingSeats(false);
@@ -83,33 +70,54 @@ export default function RsvpForm({
     }
 
     setLoadingSeats(true);
-    fetchOccupiedSeatsOnce(kategoriTamu)
-      .then((occupiedMap) => {
-        if (cancelled) return;
-        applyOccupiedSeatMap(occupiedMap);
-      })
-      .catch(() => {
+    const unsubscribe = subscribeOccupiedSeats(
+      kategoriTamu,
+      (occupiedMap) => {
+        setOccupiedSeats(occupiedMap);
+        setLoadingSeats(false);
+      },
+      () => {
         // Biarkan pengguna mencoba memuat ulang lewat tombol Perbarui Kursi
-      })
-      .finally(() => {
-        if (!cancelled) {
-          setLoadingSeats(false);
-        }
-      });
+        setLoadingSeats(false);
+      }
+    );
 
     return () => {
-      cancelled = true;
+      unsubscribe();
     };
   }, [authUser?.uid, isVip, kategoriTamu]);
 
+  // Deteksi bentrok real-time: lepas HANYA kursi yang baru terisi & beri peringatan jelas
+  useEffect(() => {
+    if (isVip || form.kursiIds.length === 0 || occupiedSeats.size === 0) {
+      return;
+    }
+
+    const conflicting = form.kursiIds.filter((id) => occupiedSeats.has(id));
+    if (conflicting.length === 0) {
+      return;
+    }
+
+    const conflictMessage = `Kursi ${conflicting
+      .map((id) => formatSeatLabel(id))
+      .join(", ")} baru saja dipesan tamu lain. Kursi yang bentrok telah dilepas—silakan pilih kursi pengganti.`;
+
+    setForm((prev) => ({
+      ...prev,
+      kursiIds: prev.kursiIds.filter((id) => !occupiedSeats.has(id)),
+    }));
+    setErrors((prev) => ({ ...prev, kursiIds: conflictMessage }));
+    setSubmitError(conflictMessage);
+  }, [isVip, occupiedSeats, form.kursiIds]);
+
   async function handleRefreshSeats() {
-    if (!authUser?.uid || refreshingSeats) return;
+    if (!authUser?.uid || isVip || refreshingSeats) return;
     setRefreshingSeats(true);
     try {
       const occupiedMap = await fetchOccupiedSeatsOnce(kategoriTamu, {
         forceRefresh: true,
       });
-      applyOccupiedSeatMap(occupiedMap);
+      setOccupiedSeats(occupiedMap);
     } catch {
       // Abaikan jika offline sementara
     } finally {
@@ -237,7 +245,7 @@ export default function RsvpForm({
 
   async function handleSubmit(event) {
     event.preventDefault();
-    if (isSubmitting) return;
+    if (submittingRef.current || isSubmitting) return;
 
     setSubmitError("");
     const validationErrors = validateRsvpForm(
@@ -265,6 +273,7 @@ export default function RsvpForm({
       honeypot: form.honeypot,
     };
 
+    submittingRef.current = true;
     setIsSubmitting(true);
 
     try {
@@ -360,6 +369,7 @@ export default function RsvpForm({
 
       setSubmitError(CONTENT.rsvp.errorMessage);
     } finally {
+      submittingRef.current = false;
       setIsSubmitting(false);
     }
   }

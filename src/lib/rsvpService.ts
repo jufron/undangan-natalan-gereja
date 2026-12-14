@@ -5,13 +5,14 @@ import {
   getDocFromServer,
   getDocs,
   getDocsFromServer,
+  limit,
   onSnapshot,
   orderBy,
   query,
+  runTransaction,
   serverTimestamp,
   Timestamp,
   where,
-  writeBatch,
 } from "firebase/firestore";
 import { auth, db, handleFirestoreError, OperationType } from "./firebase.ts";
 import { CONTENT } from "../config/content.js";
@@ -370,8 +371,9 @@ export async function submitRsvpToFirestore(payload: SubmitRsvpPayload) {
   }));
   const rsvpRef = doc(db, "rsvps", uid);
 
-  // Langsung jalankan atomic writeBatch (0 read pada kondisi normal):
-  // firestore.rules menjamin seluruh kunci unik (akun, HP, nama, alamat, teman/kursi sesuai tier) belum terpakai.
+  // Transaksi atomik penuh di server Firestore: membaca seluruh kunci unik & kursi terlebih dahulu
+  // lalu menulis secara atomik. Jika 2 pengguna memilih dan mengirim kursi sama bersamaan,
+  // Firestore memserialisasi commit di server, me-retry transaksi kedua, dan langsung menolaknya.
   const seatRefs =
     sanitized.kategoriTamu === "vip"
       ? []
@@ -381,66 +383,151 @@ export async function submitRsvpToFirestore(payload: SubmitRsvpPayload) {
           parsed: parseSeatId(seatId)!,
         }));
 
-  const batch = writeBatch(db);
-  batch.set(phoneLockRef, {
-    uid,
-    createdAt: serverTimestamp(),
-  });
-
-  batch.set(nameLockRef, {
-    uid,
-    createdAt: serverTimestamp(),
-  });
-
-  batch.set(addressLockRef, {
-    uid,
-    createdAt: serverTimestamp(),
-  });
-
-  for (const comp of companionLockRefs) {
-    batch.set(comp.ref, {
-      uid,
-      createdAt: serverTimestamp(),
-    });
-  }
-
-  for (const item of seatRefs) {
-    batch.set(item.ref, {
-      tier: item.parsed.tier,
-      side: item.parsed.side,
-      row: item.parsed.row,
-      col: item.parsed.col,
-      phoneHash,
-      uid,
-      createdAt: serverTimestamp(),
-    });
-  }
-
-  batch.set(rsvpRef, {
-    uid,
-    googleEmail,
-    namaLengkap: sanitized.namaLengkap,
-    nameHash,
-    nomorHp: sanitized.nomorHp,
-    nomorHpKanonik: sanitized.nomorHpKanonik,
-    phoneHash,
-    alamat: sanitized.alamat,
-    addressHash,
-    sumberUndangan: sanitized.sumberUndangan,
-    jumlahPeserta: sanitized.jumlahPeserta,
-    namaPendamping: sanitized.namaPendamping,
-    companionHashes,
-    kategoriTamu: sanitized.kategoriTamu,
-    kursiIds: sanitized.kursiIds,
-    kursiLabels: sanitized.kursiLabels,
-    createdAt: serverTimestamp(),
-  });
+  const createdAtServer = serverTimestamp();
 
   try {
-    await batch.commit();
+    await runTransaction(db, async (transaction) => {
+      const [
+        rsvpSnap,
+        phoneSnap,
+        nameSnap,
+        addressSnap,
+        companionSnaps,
+        seatSnaps,
+      ] = await Promise.all([
+        transaction.get(rsvpRef),
+        transaction.get(phoneLockRef),
+        transaction.get(nameLockRef),
+        transaction.get(addressLockRef),
+        Promise.all(companionLockRefs.map((comp) => transaction.get(comp.ref))),
+        Promise.all(seatRefs.map((item) => transaction.get(item.ref))),
+      ]);
+
+      if (rsvpSnap.exists()) {
+        throw new AlreadyRegisteredError(
+          mapSnapshotToRecord(rsvpSnap.id, rsvpSnap.data())
+        );
+      }
+
+      if (phoneSnap.exists()) {
+        throw new DuplicatePhoneError();
+      }
+
+      if (nameSnap.exists()) {
+        throw new DuplicateFieldError(
+          "namaLengkap",
+          CONTENT.rsvp.validation.duplicateName
+        );
+      }
+
+      if (addressSnap.exists()) {
+        throw new DuplicateFieldError(
+          "alamat",
+          CONTENT.rsvp.validation.duplicateAddress
+        );
+      }
+
+      for (let i = 0; i < companionLockRefs.length; i += 1) {
+        if (companionSnaps[i].exists()) {
+          const comp = companionLockRefs[i];
+          throw new DuplicateFieldError(
+            "namaPendamping",
+            CONTENT.rsvp.validation.duplicateCompanion.replace(
+              "{index}",
+              String(comp.index + 1)
+            ),
+            comp.index
+          );
+        }
+      }
+
+      const newlyOccupied: string[] = [];
+      for (let i = 0; i < seatRefs.length; i += 1) {
+        if (seatSnaps[i].exists()) {
+          newlyOccupied.push(seatRefs[i].seatId);
+        }
+      }
+      if (newlyOccupied.length > 0) {
+        throw new SeatOccupiedError(newlyOccupied);
+      }
+
+      transaction.set(phoneLockRef, {
+        uid,
+        createdAt: createdAtServer,
+      });
+
+      transaction.set(nameLockRef, {
+        uid,
+        createdAt: createdAtServer,
+      });
+
+      transaction.set(addressLockRef, {
+        uid,
+        createdAt: createdAtServer,
+      });
+
+      for (const comp of companionLockRefs) {
+        transaction.set(comp.ref, {
+          uid,
+          createdAt: createdAtServer,
+        });
+      }
+
+      for (const item of seatRefs) {
+        transaction.set(item.ref, {
+          tier: item.parsed.tier,
+          side: item.parsed.side,
+          row: item.parsed.row,
+          col: item.parsed.col,
+          phoneHash,
+          uid,
+          createdAt: createdAtServer,
+        });
+      }
+
+      transaction.set(rsvpRef, {
+        uid,
+        googleEmail,
+        namaLengkap: sanitized.namaLengkap,
+        nameHash,
+        nomorHp: sanitized.nomorHp,
+        nomorHpKanonik: sanitized.nomorHpKanonik,
+        phoneHash,
+        alamat: sanitized.alamat,
+        addressHash,
+        sumberUndangan: sanitized.sumberUndangan,
+        jumlahPeserta: sanitized.jumlahPeserta,
+        namaPendamping: sanitized.namaPendamping,
+        companionHashes,
+        kategoriTamu: sanitized.kategoriTamu,
+        kursiIds: sanitized.kursiIds,
+        kursiLabels: sanitized.kursiLabels,
+        createdAt: createdAtServer,
+      });
+    });
+
     clearCheckedNoRsvp(uid);
     appendCachedOccupiedSeats(sanitized.kategoriTamu, sanitized.kursiIds);
   } catch (error) {
+    if (error instanceof AlreadyRegisteredError) {
+      clearCheckedNoRsvp(uid);
+      throw error;
+    }
+
+    if (error instanceof SeatOccupiedError) {
+      appendCachedOccupiedSeats(sanitized.kategoriTamu, error.occupiedSeatIds);
+      throw error;
+    }
+
+    if (
+      error instanceof DuplicatePhoneError ||
+      error instanceof DuplicateFieldError ||
+      error instanceof RsvpValidationError ||
+      error instanceof AuthRequiredError
+    ) {
+      throw error;
+    }
+
     const rawMsg = error instanceof Error ? error.message : String(error || "");
     const rawCode =
       typeof (error as { code?: unknown })?.code === "string"
@@ -599,7 +686,8 @@ export async function fetchOccupiedSeatsOnce(
   const seatsPath = "seats";
   const seatsQuery = query(
     collection(db, seatsPath),
-    where("tier", "==", safeTier)
+    where("tier", "==", safeTier),
+    limit(500)
   );
 
   try {
@@ -618,27 +706,37 @@ export async function fetchOccupiedSeatsOnce(
 }
 
 export function subscribeOccupiedSeats(
+  tier: GuestTier,
   onData: (occupiedMap: Map<string, { tier: GuestTier }>) => void,
-  onError: (err: unknown) => void
+  onError?: (err: unknown) => void
 ) {
-  const seatsCollection = collection(db, "seats");
+  const safeTier: GuestTier = tier === "vip" ? "vip" : "reguler";
+  const seatsPath = "seats";
+  const seatsQuery = query(
+    collection(db, seatsPath),
+    where("tier", "==", safeTier),
+    limit(500)
+  );
+
   return onSnapshot(
-    seatsCollection,
+    seatsQuery,
     (snapshot) => {
       const occupied = new Map<string, { tier: GuestTier }>();
+      const seatIds: string[] = [];
       for (const docSnap of snapshot.docs) {
-        const data = docSnap.data();
-        occupied.set(docSnap.id, {
-          tier: data.tier === "vip" ? "vip" : "reguler",
-        });
+        occupied.set(docSnap.id, { tier: safeTier });
+        seatIds.push(docSnap.id);
       }
+      saveCachedOccupiedSeats(safeTier, seatIds);
       onData(occupied);
     },
     (error) => {
       try {
-        handleFirestoreError(error, OperationType.LIST, "seats");
+        handleFirestoreError(error, OperationType.LIST, seatsPath);
       } catch (wrappedError) {
-        onError(wrappedError);
+        if (onError) {
+          onError(wrappedError);
+        }
       }
     }
   );

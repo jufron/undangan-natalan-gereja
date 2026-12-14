@@ -305,7 +305,8 @@ service cloud.firestore {
         && isValidSeatId(seatId)
         && isValidSeatLock(incoming(), seatId)
         && getAfter(/databases/$(database)/documents/rsvps/$(request.auth.uid)).data.kategoriTamu == 'reguler'
-        && getAfter(/databases/$(database)/documents/rsvps/$(request.auth.uid)).data.phoneHash == incoming().phoneHash;
+        && getAfter(/databases/$(database)/documents/rsvps/$(request.auth.uid)).data.phoneHash == incoming().phoneHash
+        && getAfter(/databases/$(database)/documents/rsvps/$(request.auth.uid)).data.kursiIds.hasAny([seatId]);
       allow update, delete: if false;
     }
 
@@ -316,15 +317,15 @@ service cloud.firestore {
         && isValidUid(rsvpId)
         && rsvpId == request.auth.uid
         && isValidRsvp(incoming(), rsvpId)
-        && existsAfter(/databases/$(database)/documents/rsvp_phones/$(incoming().phoneHash))
-        && existsAfter(/databases/$(database)/documents/rsvp_names/$(incoming().nameHash))
-        && existsAfter(/databases/$(database)/documents/rsvp_addresses/$(incoming().addressHash))
+        && getAfter(/databases/$(database)/documents/rsvp_phones/$(incoming().phoneHash)).data.uid == request.auth.uid
+        && getAfter(/databases/$(database)/documents/rsvp_names/$(incoming().nameHash)).data.uid == request.auth.uid
+        && getAfter(/databases/$(database)/documents/rsvp_addresses/$(incoming().addressHash)).data.uid == request.auth.uid
         && (incoming().kategoriTamu == 'vip' || (
-          (incoming().companionHashes.size() < 1 || existsAfter(/databases/$(database)/documents/rsvp_names/$(incoming().companionHashes[0])))
-          && (incoming().companionHashes.size() < 2 || existsAfter(/databases/$(database)/documents/rsvp_names/$(incoming().companionHashes[1])))
-          && (incoming().kursiIds.size() < 1 || existsAfter(/databases/$(database)/documents/seats/$(incoming().kursiIds[0])))
-          && (incoming().kursiIds.size() < 2 || existsAfter(/databases/$(database)/documents/seats/$(incoming().kursiIds[1])))
-          && (incoming().kursiIds.size() < 3 || existsAfter(/databases/$(database)/documents/seats/$(incoming().kursiIds[2])))
+          (incoming().companionHashes.size() < 1 || getAfter(/databases/$(database)/documents/rsvp_names/$(incoming().companionHashes[0])).data.uid == request.auth.uid)
+          && (incoming().companionHashes.size() < 2 || getAfter(/databases/$(database)/documents/rsvp_names/$(incoming().companionHashes[1])).data.uid == request.auth.uid)
+          && (incoming().kursiIds.size() < 1 || getAfter(/databases/$(database)/documents/seats/$(incoming().kursiIds[0])).data.uid == request.auth.uid)
+          && (incoming().kursiIds.size() < 2 || getAfter(/databases/$(database)/documents/seats/$(incoming().kursiIds[1])).data.uid == request.auth.uid)
+          && (incoming().kursiIds.size() < 3 || getAfter(/databases/$(database)/documents/seats/$(incoming().kursiIds[2])).data.uid == request.auth.uid)
         ));
       allow update, delete: if false;
     }
