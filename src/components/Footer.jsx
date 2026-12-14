@@ -21,7 +21,7 @@ export default function Footer({ onOpenPanitia }) {
   return (
     <footer
       ref={footerRef}
-      className="relative bg-[#0A0010] text-white px-5 sm:px-8 lg:px-12 py-16 sm:py-20 pb-[max(3rem,env(safe-area-inset-bottom))] overflow-hidden"
+      className="relative bg-[#0A0010] text-white px-5 sm:px-8 lg:px-12 py-16 sm:py-20 pb-[max(5.75rem,calc(env(safe-area-inset-bottom)+4.5rem))] overflow-hidden"
     >
       <div
         aria-hidden="true"

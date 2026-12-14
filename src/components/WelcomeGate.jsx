@@ -8,7 +8,6 @@ import { CONTENT } from "../config/content";
 import LogoMark from "./LogoMark";
 import RsvpForm from "./RsvpForm";
 import ParallaxLayer from "./ParallaxLayer";
-import BackToTopButton from "./BackToTopButton";
 import {
   ChurchIcon,
   CrossIcon,
@@ -85,7 +84,7 @@ function WelcomeCover({ kategoriTamu, onOpenForm }) {
   return (
     <div
       ref={coverRef}
-      className="relative min-h-[100dvh] bg-[#0A0010] text-white flex flex-col justify-between px-5 sm:px-8 lg:px-12 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.75rem,env(safe-area-inset-bottom))] overflow-x-clip"
+      className="relative min-h-[100dvh] bg-[#0A0010] text-white flex flex-col justify-between px-5 sm:px-8 lg:px-12 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(5.5rem,calc(env(safe-area-inset-bottom)+4.5rem))] overflow-x-clip"
     >
       {/* Lapisan ornamen Natal garis halus dengan parallax */}
       <div
@@ -303,7 +302,7 @@ function WelcomeFormStep({
   );
 
   return (
-    <div className="min-h-[100dvh] bg-[#FBF8FD] text-[#1A0B22] px-5 sm:px-8 lg:px-12 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(3rem,env(safe-area-inset-bottom))] overflow-x-clip">
+    <div className="min-h-[100dvh] bg-[#FBF8FD] text-[#1A0B22] px-5 sm:px-8 lg:px-12 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(5.5rem,calc(env(safe-area-inset-bottom)+4.5rem))] overflow-x-clip">
       {/* Navigasi atas minimal dengan identitas gereja */}
       <header className="max-w-6xl w-full mx-auto flex items-center justify-between gap-4 pb-5 border-b border-[#E9E6EC]">
         <button
@@ -377,7 +376,6 @@ function WelcomeFormStep({
           />
         )}
       </main>
-      <BackToTopButton />
     </div>
   );
 }

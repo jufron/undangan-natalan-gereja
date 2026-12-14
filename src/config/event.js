@@ -28,5 +28,7 @@ export const EVENT = {
 
 // Musik latar undangan
 export const ENABLE_MUSIC = true;
+export const MUSIC_TITLE = "All I Want for Christmas Is You";
+export const MUSIC_ARTIST = "Mariah Carey";
 export const MUSIC_SRC =
   "/assets/aistudio/mariah-carey-all-i-want-for-christmas-is-you-make-my-wish-come-true-edition_m10B59sr_aca46792.mp3";

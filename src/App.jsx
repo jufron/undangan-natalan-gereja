@@ -242,39 +242,39 @@ export default function App() {
     return <PanitiaPanel onBack={closePanitiaView} />;
   }
 
-  if (stage !== "unlocked") {
-    return (
-      <WelcomeGate
-        stage={stage}
-        kategoriTamu={kategoriTamu}
-        authUser={authUser}
-        authReady={authReady}
-        checkingRsvp={checkingRsvp}
-        onOpenForm={() => setStage("form")}
-        onBackToWelcome={() => setStage("welcome")}
-        onSwitchAccount={handleSwitchGoogleAccount}
-        onUnlock={handleUnlock}
-      />
-    );
-  }
-
   return (
-    <div className="min-h-screen flex flex-col bg-[#FBF8FD] text-[#1A0B22]">
-      <Hero guestName={session?.namaLengkap || ""} />
-      <main className="flex-1">
-        <Greeting />
-        <Countdown />
-        <EventDetails />
-        <PhotoGallery />
-        <RsvpSummarySection
-          session={session}
-          onSignOut={handleGuestSignOut}
+    <>
+      {stage !== "unlocked" ? (
+        <WelcomeGate
+          stage={stage}
+          kategoriTamu={kategoriTamu}
+          authUser={authUser}
+          authReady={authReady}
+          checkingRsvp={checkingRsvp}
+          onOpenForm={() => setStage("form")}
+          onBackToWelcome={() => setStage("welcome")}
+          onSwitchAccount={handleSwitchGoogleAccount}
+          onUnlock={handleUnlock}
         />
-        <ShareSection />
-      </main>
-      <Footer onOpenPanitia={openPanitiaView} />
-      <BackToTopButton />
+      ) : (
+        <div className="min-h-screen flex flex-col bg-[#FBF8FD] text-[#1A0B22]">
+          <Hero guestName={session?.namaLengkap || ""} />
+          <main className="flex-1">
+            <Greeting />
+            <Countdown />
+            <EventDetails />
+            <PhotoGallery />
+            <RsvpSummarySection
+              session={session}
+              onSignOut={handleGuestSignOut}
+            />
+            <ShareSection />
+          </main>
+          <Footer onOpenPanitia={openPanitiaView} />
+        </div>
+      )}
       <MusicPlayer />
-    </div>
+      <BackToTopButton />
+    </>
   );
 }
