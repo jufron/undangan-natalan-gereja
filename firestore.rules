@@ -64,9 +64,9 @@ service cloud.firestore {
         // Deret 3 (Kanan Tengah, 6 kolom): Baris 1-3 VIP; Baris 4-11 & 13-17 (1-6), Baris 18 (1-3) Reguler
         || seatId.matches('^D3-(0[4-9]|1[01]|1[3-7])-0[1-6]$')
         || seatId.matches('^D3-18-0[1-3]$')
-        // Deret 4 (Kanan Pojok, 7 kolom): Baris 1-5 & 6(1-5) Panitia; Baris 6(6-7), Baris 7-11 & 13-17 (1-7), Baris 18 (1-4) Reguler
-        || seatId.matches('^D4-06-0[67]$')
-        || seatId.matches('^D4-(0[7-9]|1[01]|1[3-7])-0[1-7]$')
+        // Blok 4 (Kanan Pojok, 7 kolom): Baris 1-8 & 9(1-4) Panitia (60 kursi); Baris 9(5-7), Baris 10-11 & 13-17 (1-7), Baris 18 (1-4) Reguler
+        || seatId.matches('^D4-09-0[5-7]$')
+        || seatId.matches('^D4-(1[01]|1[3-7])-0[1-7]$')
         || seatId.matches('^D4-18-0[1-4]$')
       );
     }
@@ -165,8 +165,8 @@ service cloud.firestore {
         ));
     }
 
-    function isValidVipPartyNoSeats(data) {
-      return data.kategoriTamu == 'vip'
+    function isValidNoSeatTierParty(data) {
+      return data.kategoriTamu in ['vip', 'panitia']
         && data.jumlahPeserta is int
         && data.jumlahPeserta >= 1
         && data.jumlahPeserta <= 100
@@ -249,8 +249,8 @@ service cloud.firestore {
         && data.sumberUndangan is string
         && data.sumberUndangan in ['Teman', 'Keluarga', 'Gereja', 'Media Sosial']
         && data.kategoriTamu is string
-        && data.kategoriTamu in ['vip', 'reguler']
-        && (isValidRegulerPartyAndSeats(data) || isValidVipPartyNoSeats(data))
+        && data.kategoriTamu in ['vip', 'panitia', 'reguler']
+        && (isValidRegulerPartyAndSeats(data) || isValidNoSeatTierParty(data))
         && data.createdAt == request.time;
     }
 
@@ -320,7 +320,7 @@ service cloud.firestore {
         && getAfter(/databases/$(database)/documents/rsvp_phones/$(incoming().phoneHash)).data.uid == request.auth.uid
         && getAfter(/databases/$(database)/documents/rsvp_names/$(incoming().nameHash)).data.uid == request.auth.uid
         && getAfter(/databases/$(database)/documents/rsvp_addresses/$(incoming().addressHash)).data.uid == request.auth.uid
-        && (incoming().kategoriTamu == 'vip' || (
+        && (incoming().kategoriTamu in ['vip', 'panitia'] || (
           (incoming().companionHashes.size() < 1 || getAfter(/databases/$(database)/documents/rsvp_names/$(incoming().companionHashes[0])).data.uid == request.auth.uid)
           && (incoming().companionHashes.size() < 2 || getAfter(/databases/$(database)/documents/rsvp_names/$(incoming().companionHashes[1])).data.uid == request.auth.uid)
           && (incoming().kursiIds.size() < 1 || getAfter(/databases/$(database)/documents/seats/$(incoming().kursiIds[0])).data.uid == request.auth.uid)

@@ -19,7 +19,9 @@ import { CONTENT } from "../config/content.js";
 import {
   formatSeatLabel,
   GuestTier,
+  isNoSeatTier,
   isSeatAllowedForTier,
+  normalizeGuestTier,
   parseSeatId,
 } from "../utils/seats.ts";
 import {
@@ -188,15 +190,19 @@ function sanitizeAndValidatePayload(payload: SubmitRsvpPayload) {
   const nomorHp = String(payload.nomorHp || "").trim().slice(0, 16);
   const alamat = collapseWhitespace(payload.alamat).slice(0, 500);
   const sumberUndangan = String(payload.sumberUndangan || "").trim();
-  const kategoriTamu: GuestTier =
-    payload.kategoriTamu === "vip" ? "vip" : "reguler";
-  const maxAllowedGuests =
-    kategoriTamu === "vip" ? VIP_MAX_GUESTS : MAX_GUESTS;
+  const kategoriTamu: GuestTier = normalizeGuestTier(payload.kategoriTamu);
+  const noSeatTier = isNoSeatTier(kategoriTamu);
+  const maxAllowedGuests = noSeatTier ? VIP_MAX_GUESTS : MAX_GUESTS;
   const rawCount = Number(payload.jumlahPeserta);
 
   if (!Number.isInteger(rawCount) || rawCount < 1 || rawCount > maxAllowedGuests) {
     throw new RsvpValidationError(
-      kategoriTamu === "vip"
+      kategoriTamu === "panitia"
+        ? CONTENT.rsvp.validation.guestCountRangePanitia.replace(
+            "{max}",
+            String(maxAllowedGuests)
+          )
+        : kategoriTamu === "vip"
         ? CONTENT.rsvp.validation.guestCountRangeVip.replace(
             "{max}",
             String(maxAllowedGuests)
@@ -276,7 +282,7 @@ function sanitizeAndValidatePayload(payload: SubmitRsvpPayload) {
   let kursiIds: string[] = [];
   let kursiLabels: string[] = [];
 
-  if (kategoriTamu !== "vip") {
+  if (!noSeatTier) {
     const rawSeats = Array.isArray(payload.kursiIds) ? payload.kursiIds : [];
     kursiIds = rawSeats.map((s) => String(s || "").trim().toUpperCase());
 
@@ -351,11 +357,12 @@ export async function submitRsvpToFirestore(payload: SubmitRsvpPayload) {
   const googleEmail = currentUser.email.slice(0, 254);
 
   const sanitized = sanitizeAndValidatePayload(payload);
+  const noSeatTier = isNoSeatTier(sanitized.kategoriTamu);
   const [phoneHash, nameHash, addressHash, companionHashes] = await Promise.all([
     sha256Hex(sanitized.nomorHpKanonik),
     sha256Hex(sanitized.canonicalName),
     sha256Hex(sanitized.canonicalAddr),
-    sanitized.kategoriTamu === "vip"
+    noSeatTier
       ? Promise.resolve([] as string[])
       : Promise.all(sanitized.canonicalCompanions.map((c) => sha256Hex(c))),
   ]);
@@ -374,14 +381,13 @@ export async function submitRsvpToFirestore(payload: SubmitRsvpPayload) {
   // Transaksi atomik penuh di server Firestore: membaca seluruh kunci unik & kursi terlebih dahulu
   // lalu menulis secara atomik. Jika 2 pengguna memilih dan mengirim kursi sama bersamaan,
   // Firestore memserialisasi commit di server, me-retry transaksi kedua, dan langsung menolaknya.
-  const seatRefs =
-    sanitized.kategoriTamu === "vip"
-      ? []
-      : sanitized.kursiIds.map((seatId) => ({
-          seatId,
-          ref: doc(db, "seats", seatId),
-          parsed: parseSeatId(seatId)!,
-        }));
+  const seatRefs = noSeatTier
+    ? []
+    : sanitized.kursiIds.map((seatId) => ({
+        seatId,
+        ref: doc(db, "seats", seatId),
+        parsed: parseSeatId(seatId)!,
+      }));
 
   const createdAtServer = serverTimestamp();
 
@@ -761,7 +767,7 @@ function mapSnapshotToRecord(
     createdAtIso = rawCreatedAt;
   }
 
-  const kategoriTamu: GuestTier = data.kategoriTamu === "vip" ? "vip" : "reguler";
+  const kategoriTamu: GuestTier = normalizeGuestTier(data.kategoriTamu);
   const kursiIds = Array.isArray(data.kursiIds)
     ? data.kursiIds.map((s) => String(s))
     : [];
@@ -798,6 +804,7 @@ export function buildRsvpSummary(rows: RsvpRecord[]) {
 
   let vipGuestsCount = 0;
   let vipSeatsCount = 0;
+  let panitiaGuestsCount = 0;
   let regulerSeatsCount = 0;
 
   const bySource: Record<string, number> = {
@@ -815,6 +822,8 @@ export function buildRsvpSummary(rows: RsvpRecord[]) {
     if (row.kategoriTamu === "vip") {
       vipGuestsCount += guestCount;
       vipSeatsCount += row.kursiIds.length;
+    } else if (row.kategoriTamu === "panitia") {
+      panitiaGuestsCount += guestCount;
     } else {
       const seatCount = row.kursiIds.length > 0 ? row.kursiIds.length : guestCount;
       regulerSeatsCount += seatCount;
@@ -826,6 +835,7 @@ export function buildRsvpSummary(rows: RsvpRecord[]) {
     totalGuests,
     vipGuestsCount,
     vipSeatsCount,
+    panitiaGuestsCount,
     regulerSeatsCount,
     bySource,
   };

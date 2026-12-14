@@ -42,14 +42,16 @@ export default function RsvpForm({
   onSuccess,
 }) {
   const isVip = kategoriTamu === "vip";
-  const maxGuests = isVip ? EVENT.vipMaxGuests || 100 : EVENT.maxGuests || 3;
+  const isPanitia = kategoriTamu === "panitia";
+  const isNoSeatTier = isVip || isPanitia;
+  const maxGuests = isNoSeatTier ? EVENT.vipMaxGuests || 100 : EVENT.maxGuests || 3;
   const [form, setForm] = useState(INITIAL_FORM);
   const [guestCountDraft, setGuestCountDraft] = useState("1");
   const [errors, setErrors] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
   const [occupiedSeats, setOccupiedSeats] = useState(() => new Map());
-  const [loadingSeats, setLoadingSeats] = useState(!isVip);
+  const [loadingSeats, setLoadingSeats] = useState(!isNoSeatTier);
   const [refreshingSeats, setRefreshingSeats] = useState(false);
 
   const namaRef = useRef(null);
@@ -63,7 +65,7 @@ export default function RsvpForm({
 
   // Sinkronisasi real-time kursi terisi dari Firestore untuk tamu Reguler
   useEffect(() => {
-    if (!authUser?.uid || isVip) {
+    if (!authUser?.uid || isNoSeatTier) {
       setOccupiedSeats(new Map());
       setLoadingSeats(false);
       return;
@@ -85,11 +87,11 @@ export default function RsvpForm({
     return () => {
       unsubscribe();
     };
-  }, [authUser?.uid, isVip, kategoriTamu]);
+  }, [authUser?.uid, isNoSeatTier, kategoriTamu]);
 
   // Deteksi bentrok real-time: lepas HANYA kursi yang baru terisi & beri peringatan jelas
   useEffect(() => {
-    if (isVip || form.kursiIds.length === 0 || occupiedSeats.size === 0) {
+    if (isNoSeatTier || form.kursiIds.length === 0 || occupiedSeats.size === 0) {
       return;
     }
 
@@ -108,10 +110,10 @@ export default function RsvpForm({
     }));
     setErrors((prev) => ({ ...prev, kursiIds: conflictMessage }));
     setSubmitError(conflictMessage);
-  }, [isVip, occupiedSeats, form.kursiIds]);
+  }, [isNoSeatTier, occupiedSeats, form.kursiIds]);
 
   async function handleRefreshSeats() {
-    if (!authUser?.uid || isVip || refreshingSeats) return;
+    if (!authUser?.uid || isNoSeatTier || refreshingSeats) return;
     setRefreshingSeats(true);
     try {
       const occupiedMap = await fetchOccupiedSeatsOnce(kategoriTamu, {
@@ -143,7 +145,7 @@ export default function RsvpForm({
         { length: targetLen },
         (_, i) => prev.namaPendamping[i] || ""
       );
-      const trimmedSeats = isVip
+      const trimmedSeats = isNoSeatTier
         ? []
         : prev.kursiIds.length > clamped
         ? prev.kursiIds.slice(0, clamped)
@@ -269,7 +271,7 @@ export default function RsvpForm({
           ? form.namaPendamping.slice(0, form.jumlahPeserta - 1).map((n) => n.trim())
           : [],
       kategoriTamu,
-      kursiIds: isVip ? [] : form.kursiIds,
+      kursiIds: isNoSeatTier ? [] : form.kursiIds,
       honeypot: form.honeypot,
     };
 
@@ -572,18 +574,20 @@ export default function RsvpForm({
             )}
           </fieldset>
 
-          {/* 5. Jumlah peserta (Reguler maks. 3 orang; VIP bebas) */}
+          {/* 5. Jumlah peserta (Reguler maks. 3 orang; VIP & Panitia bebas) */}
           <div>
             <label
               htmlFor={`${idPrefix}-jumlah`}
               className="block text-sm font-semibold text-[#1A0B22] mb-1"
             >
-              {isVip
+              {isNoSeatTier
                 ? CONTENT.rsvp.fields.guestCountLabelVip
                 : CONTENT.rsvp.fields.guestCountLabel}
             </label>
             <p className="text-xs sm:text-sm text-[#6B5B75] mb-2.5 leading-relaxed">
-              {isVip
+              {isPanitia
+                ? CONTENT.rsvp.fields.guestCountHintPanitia
+                : isVip
                 ? CONTENT.rsvp.fields.guestCountHintVip
                 : CONTENT.rsvp.fields.guestCountHint}
             </p>
@@ -602,19 +606,19 @@ export default function RsvpForm({
                 <input
                   ref={guestCountRef}
                   id={`${idPrefix}-jumlah`}
-                  type={isVip ? "text" : "number"}
+                  type={isNoSeatTier ? "text" : "number"}
                   inputMode="numeric"
-                  readOnly={!isVip}
+                  readOnly={!isNoSeatTier}
                   min={1}
                   max={maxGuests}
-                  value={isVip ? guestCountDraft : form.jumlahPeserta}
+                  value={isNoSeatTier ? guestCountDraft : form.jumlahPeserta}
                   onChange={
-                    isVip
+                    isNoSeatTier
                       ? (e) => handleVipGuestCountInput(e.target.value)
                       : undefined
                   }
                   onBlur={
-                    isVip
+                    isNoSeatTier
                       ? () => {
                           if (!guestCountDraft || Number(guestCountDraft) < 1) {
                             handleGuestCountChange(1);
@@ -642,7 +646,7 @@ export default function RsvpForm({
               <span className="text-xs sm:text-sm font-medium text-[#6B5B75] tabular-nums">
                 {companionCount === 0
                   ? "1 orang (Anda sendiri)"
-                  : isVip
+                  : isNoSeatTier
                   ? `Total ${form.jumlahPeserta} orang (Anda + ${companionCount} peserta)`
                   : `Total ${form.jumlahPeserta} orang (Anda + ${companionCount} teman)`}
               </span>
@@ -652,7 +656,7 @@ export default function RsvpForm({
               {CONTENT.rsvp.fields.guestCountChildrenNote}
             </p>
 
-            {!isVip && form.jumlahPeserta >= maxGuests && (
+            {!isNoSeatTier && form.jumlahPeserta >= maxGuests && (
               <p className="mt-2 text-xs sm:text-sm text-[#7A5B21] pt-2 border-t border-[#E9E6EC] leading-relaxed">
                 {CONTENT.rsvp.fields.guestCountLimitReached}
               </p>
@@ -669,7 +673,7 @@ export default function RsvpForm({
           {companionCount > 0 && (
             <div className="pt-4 border-t border-[#E9E6EC] space-y-4">
               <p className="text-sm font-semibold text-[#3B0052]">
-                {isVip
+                {isNoSeatTier
                   ? CONTENT.rsvp.fields.companionTitleVip
                   : CONTENT.rsvp.fields.companionTitle}
               </p>
@@ -683,7 +687,7 @@ export default function RsvpForm({
                       htmlFor={inputId}
                       className="block text-sm font-medium text-[#1A0B22] mb-1.5"
                     >
-                      {isVip
+                      {isNoSeatTier
                         ? CONTENT.rsvp.fields.companionPrefixVip
                         : CONTENT.rsvp.fields.companionPrefix}{" "}
                       {idx + 1}
@@ -696,7 +700,7 @@ export default function RsvpForm({
                       type="text"
                       required
                       placeholder={`${
-                        isVip
+                        isNoSeatTier
                           ? CONTENT.rsvp.fields.companionPlaceholderVip
                           : CONTENT.rsvp.fields.companionPlaceholder
                       }${idx + 1}`}
@@ -725,8 +729,8 @@ export default function RsvpForm({
         </div>
       </div>
 
-      {/* Bagian bawah: Denah kursi untuk Reguler, atau keterangan area VIP tanpa pilih kursi */}
-      {!isVip ? (
+      {/* Bagian bawah: Denah kursi untuk Reguler, atau keterangan area VIP/Panitia tanpa pilih kursi */}
+      {!isNoSeatTier ? (
         <div ref={seatSectionRef}>
           <SeatMapPicker
             tier={kategoriTamu}
@@ -746,14 +750,24 @@ export default function RsvpForm({
         </div>
       ) : (
         <div className="pt-8 border-t border-[#E9E6EC] space-y-2">
-          <p className="text-xs font-semibold tracking-[0.12em] text-[#9B793E]">
-            {CONTENT.welcome.tierVipLabel}
+          <p
+            className={`text-xs font-semibold tracking-[0.12em] ${
+              isPanitia ? "text-[#065F46]" : "text-[#9B793E]"
+            }`}
+          >
+            {isPanitia
+              ? CONTENT.welcome.tierPanitiaLabel
+              : CONTENT.welcome.tierVipLabel}
           </p>
           <h3 className="font-serif text-2xl sm:text-3xl font-semibold text-[#0A0010] tracking-tight">
-            {CONTENT.rsvp.seats.vipNoSeatTitle}
+            {isPanitia
+              ? CONTENT.rsvp.seats.panitiaNoSeatTitle
+              : CONTENT.rsvp.seats.vipNoSeatTitle}
           </h3>
           <p className="text-sm text-[#6B5B75] leading-relaxed max-w-2xl">
-            {CONTENT.rsvp.seats.vipNoSeatBody}
+            {isPanitia
+              ? CONTENT.rsvp.seats.panitiaNoSeatBody
+              : CONTENT.rsvp.seats.vipNoSeatBody}
           </p>
         </div>
       )}

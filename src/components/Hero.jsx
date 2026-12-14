@@ -7,8 +7,11 @@ import LogoMark from "./LogoMark";
 import ParallaxLayer from "./ParallaxLayer";
 import Reveal from "./Reveal";
 import {
+  ChristmasTreeIcon,
+  ChurchIcon,
   HangingOrnaments,
   PineSprig,
+  SnowflakeIcon,
   StarOfBethlehem,
 } from "./ChristmasOrnaments";
 
@@ -56,6 +59,24 @@ export default function Hero({ guestName = "" }) {
           className="absolute -bottom-8 -left-10 sm:left-0 text-[#9B793E] opacity-30"
         >
           <PineSprig className="w-40 h-40 sm:w-52 sm:h-52" />
+        </ParallaxLayer>
+
+        <ParallaxLayer
+          targetRef={heroRef}
+          offset={["start start", "end start"]}
+          range={[0, 24]}
+          className="hidden md:block absolute top-28 left-8 lg:left-14 text-[#9B793E] opacity-25"
+        >
+          <SnowflakeIcon className="w-11 h-11" />
+        </ParallaxLayer>
+
+        <ParallaxLayer
+          targetRef={heroRef}
+          offset={["start start", "end start"]}
+          range={[0, -22]}
+          className="hidden lg:block absolute bottom-14 right-10 text-[#9B793E] opacity-20"
+        >
+          <ChristmasTreeIcon className="w-14 h-14" />
         </ParallaxLayer>
       </div>
 
@@ -157,8 +178,9 @@ export default function Hero({ guestName = "" }) {
                 </div>
 
                 <div className="py-3.5 flex items-baseline justify-between gap-4">
-                  <dt className="text-sm text-[#6B5B75]">
-                    {CONTENT.hero.snapshotLocationLabel}
+                  <dt className="text-sm text-[#6B5B75] inline-flex items-center gap-1.5">
+                    <ChurchIcon className="w-4 h-4 text-[#9B793E] shrink-0" />
+                    <span>{CONTENT.hero.snapshotLocationLabel}</span>
                   </dt>
                   <dd className="text-sm sm:text-base font-semibold text-[#1A0B22] text-right">
                     {locationDisplay}

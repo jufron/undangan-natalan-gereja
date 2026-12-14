@@ -2,7 +2,7 @@ import { useRef } from "react";
 import { CONTENT } from "../config/content";
 import ParallaxLayer from "./ParallaxLayer";
 import Reveal from "./Reveal";
-import { PineSprig } from "./ChristmasOrnaments";
+import { CrossIcon, NorthStarIcon, PineSprig } from "./ChristmasOrnaments";
 
 export default function Greeting() {
   const sectionRef = useRef(null);
@@ -25,12 +25,21 @@ export default function Greeting() {
         >
           <PineSprig className="w-36 h-36 sm:w-48 sm:h-48 -rotate-12" />
         </ParallaxLayer>
+
+        <ParallaxLayer
+          targetRef={sectionRef}
+          range={[16, -16]}
+          className="hidden md:block absolute left-8 bottom-8 text-[#9B793E] opacity-25"
+        >
+          <NorthStarIcon className="w-10 h-10" />
+        </ParallaxLayer>
       </div>
 
       <div className="relative z-10 max-w-3xl mx-auto">
         <Reveal>
-          <div className="flex items-center gap-2 mb-8" aria-hidden="true">
+          <div className="flex items-center gap-2.5 mb-8" aria-hidden="true">
             <span className="w-10 h-[2px] bg-[#8A00B8]" />
+            <CrossIcon className="w-4 h-4 text-[#9B793E] shrink-0" />
             <span className="w-5 h-[2px] bg-[#9B793E]" />
           </div>
 

@@ -24,25 +24,25 @@ const GALLERY_PHOTOS = [
     id: "choir-stage",
     src: "/assets/aistudio/1794754107930_17e3323e.jpg",
     alt: "Foto galeri paduan suara di atas panggung ibadah",
-    spanClass: "lg:col-span-4",
-    heightClass: "h-[230px] sm:h-[260px] lg:h-[280px]",
+    spanClass: "lg:col-span-6",
+    heightClass: "h-[230px] sm:h-[260px] lg:h-[290px]",
     objectPosition: "object-[50%_25%]",
   },
   {
     id: "worship-band",
     src: "/assets/aistudio/IMG-20261115-WA0003_6bf8bbf8.jpg",
     alt: "Foto galeri tim musik pelayanan di atas panggung",
-    spanClass: "lg:col-span-4",
-    heightClass: "h-[230px] sm:h-[260px] lg:h-[280px]",
+    spanClass: "lg:col-span-6",
+    heightClass: "h-[230px] sm:h-[260px] lg:h-[290px]",
     objectPosition: "object-[50%_30%]",
   },
   {
-    id: "praise-team",
-    src: "/assets/aistudio/1774782436702_533bc300.jpg",
-    alt: "Foto galeri tim pujian dan penyembahan di panggung",
-    spanClass: "lg:col-span-4",
-    heightClass: "h-[230px] sm:h-[260px] lg:h-[280px]",
-    objectPosition: "object-[50%_30%]",
+    id: "youth-fellowship-night",
+    src: "/assets/aistudio/WhatsApp_Image_2026-12-14_at_22.43.17_asd_680210ff.jpeg",
+    alt: "Foto galeri kebersamaan keluarga besar dan kaum muda gereja",
+    spanClass: "sm:col-span-2 lg:col-span-12",
+    heightClass: "h-[200px] sm:h-[270px] lg:h-[330px]",
+    objectPosition: "object-[50%_45%]",
   },
   {
     id: "fellowship-retreat",
@@ -128,15 +128,13 @@ export default function PhotoGallery() {
           <div className="mt-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-4 sm:gap-5">
             {GALLERY_PHOTOS.map((photo, idx) => {
               const hasFailed = failedIds.has(photo.id);
-              const mobileSpanClass =
-                idx === GALLERY_PHOTOS.length - 1 ? "sm:col-span-2" : "";
               return (
                 <button
                   key={photo.id}
                   type="button"
                   onClick={() => setActiveIndex(idx)}
                   aria-label={`Lihat foto galeri ${idx + 1} dari ${GALLERY_PHOTOS.length}`}
-                  className={`${mobileSpanClass} ${photo.spanClass} ${photo.heightClass} group relative w-full rounded-xl overflow-hidden border border-white/15 bg-[#1B0826] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E7CF9B] cursor-pointer`}
+                  className={`${photo.spanClass} ${photo.heightClass} group relative w-full rounded-xl overflow-hidden border border-white/15 bg-[#1B0826] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E7CF9B] cursor-pointer`}
                 >
                   {hasFailed ? (
                     <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-[#230633] to-[#0A0010] text-[#E7CF9B]/70">

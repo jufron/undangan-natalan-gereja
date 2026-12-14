@@ -1,8 +1,20 @@
-export type GuestTier = "vip" | "reguler";
+export type GuestTier = "vip" | "panitia" | "reguler";
 export type SeatSectionId = "d1" | "d2" | "d3" | "d4";
 export type LegacyWingSide = "kiri" | "kanan";
 export type SeatCellKind = "reguler" | "vip" | "panitia" | "empty";
 export type SeatZoneTier = "recommended" | "overflow";
+
+export function normalizeGuestTier(raw: unknown): GuestTier {
+  const val = String(raw || "").trim().toLowerCase();
+  if (val === "vip") return "vip";
+  if (val === "panitia") return "panitia";
+  return "reguler";
+}
+
+export function isNoSeatTier(tier: unknown): boolean {
+  const normalized = normalizeGuestTier(tier);
+  return normalized === "vip" || normalized === "panitia";
+}
 
 export interface SeatSectionConfig {
   id: SeatSectionId;
@@ -24,7 +36,7 @@ export const SEAT_SECTIONS: readonly SeatSectionConfig[] = [
   {
     id: "d1",
     code: "D1",
-    label: "Deret 1",
+    label: "Blok 1",
     positionLabel: "Kiri",
     cols: 7,
     row12Cols: 3,
@@ -35,7 +47,7 @@ export const SEAT_SECTIONS: readonly SeatSectionConfig[] = [
   {
     id: "d2",
     code: "D2",
-    label: "Deret 2",
+    label: "Blok 2",
     positionLabel: "Kiri Tengah",
     cols: 7,
     row12Cols: 0,
@@ -46,7 +58,7 @@ export const SEAT_SECTIONS: readonly SeatSectionConfig[] = [
   {
     id: "d3",
     code: "D3",
-    label: "Deret 3",
+    label: "Blok 3",
     positionLabel: "Kanan Tengah",
     cols: 6,
     row12Cols: 0,
@@ -57,24 +69,24 @@ export const SEAT_SECTIONS: readonly SeatSectionConfig[] = [
   {
     id: "d4",
     code: "D4",
-    label: "Deret 4",
+    label: "Blok 4",
     positionLabel: "Kanan Pojok",
     cols: 7,
     row12Cols: 0,
     row18Cols: 4,
-    recommendedTotalSeats: 77, // 40 Panitia + 37 Reguler
+    recommendedTotalSeats: 77, // 60 Panitia + 17 Reguler
     overflowTotalSeats: 39, // 5*7 + 4 = 39 Reguler
   },
 ] as const;
 
-export const TOTAL_VIP_SEATS = 39; // Deret 2 (21) + Deret 3 (18), Baris 1-3
-export const TOTAL_PANITIA_SEATS = 40; // Deret 4 Baris 1-5 (35) + Baris 6 kursi 1-5 (5)
-export const RECOMMENDED_REGULAR_SEATS = 221; // D1(80) + D2(56) + D3(48) + D4(37)
+export const TOTAL_VIP_SEATS = 39; // Blok 2 (21) + Blok 3 (18), Baris 1-3
+export const TOTAL_PANITIA_SEATS = 60; // Blok 4 Baris 1-8 (56) + Baris 9 kursi 1-4 (4)
+export const RECOMMENDED_REGULAR_SEATS = 201; // D1(80) + D2(56) + D3(48) + D4(17)
 export const OVERFLOW_REGULAR_SEATS = 150; // Baris 13-18: D1(39) + D2(39) + D3(33) + D4(39)
 export const TOTAL_RECOMMENDED_SEATS =
   TOTAL_VIP_SEATS + TOTAL_PANITIA_SEATS + RECOMMENDED_REGULAR_SEATS; // 300
 export const TOTAL_REGULAR_SEATS =
-  RECOMMENDED_REGULAR_SEATS + OVERFLOW_REGULAR_SEATS; // 371
+  RECOMMENDED_REGULAR_SEATS + OVERFLOW_REGULAR_SEATS; // 351
 export const TOTAL_SEATS = TOTAL_RECOMMENDED_SEATS + OVERFLOW_REGULAR_SEATS; // 450
 
 const ACTIVE_SEAT_ID_REGEX = /^D([1-4])-(0[1-9]|1[0-8])-0([1-7])$/;
@@ -98,12 +110,9 @@ export function getSeatZoneTier(row: number): SeatZoneTier {
 }
 
 /**
- * Mengembalikan jenis sel kursi pada denah 4 deret (7 - 7 - 6 - 7) tanpa pilar:
- * - Total kapasitas: 450 kursi (300 kursi konsumsi Baris 1-12 + 150 kursi tambahan Baris 13-18)
- * - VIP: Deret 2 (21) & Deret 3 (18) Baris 1-3 = 39 kursi
- * - Panitia & Pengisi: Deret 4 Baris 1-5 & Baris 6 kol 1-5 = 40 kursi
- * - Reguler Konsumsi: 221 kursi (Baris 1-12)
- * - Reguler Tambahan: 150 kursi (Baris 13-18)
+ * Mengembalikan jenis sel kursi pada denah 4 blok (7 - 7 - 6 - 7) tanpa pilar:
+ * - Zona utama: 300 kursi (Baris 1-12) -> 39 VIP + 60 Panitia & Pengisi + 201 Reguler
+ * - Zona cadangan: 150 kursi (Baris 13-18)
  */
 export function getSeatCellKind(
   sectionId: SeatSectionId,
@@ -129,7 +138,7 @@ export function getSeatCellKind(
   }
 
   if (sectionId === "d4") {
-    if (row <= 5 || (row === 6 && col <= 5)) {
+    if (row <= 8 || (row === 9 && col <= 4)) {
       return "panitia";
     }
     return "reguler";
@@ -139,8 +148,9 @@ export function getSeatCellKind(
 }
 
 /**
- * Membaca kategori undangan dari parameter URL (?kategori=vip atau ?vip=1).
- * Default selalu "reguler" jika tidak ada parameter VIP.
+ * Membaca kategori undangan dari parameter URL (?kategori=vip / ?vip=1 atau ?kategori=panitia).
+ * Default selalu "reguler" jika tidak ada parameter khusus.
+ * Catatan: ?panitia=1 dipakai khusus untuk membuka Panel Admin Panitia.
  */
 export function getGuestTierFromUrl(): GuestTier {
   if (typeof window === "undefined") return "reguler";
@@ -149,6 +159,9 @@ export function getGuestTierFromUrl(): GuestTier {
   const vipFlag = (params.get("vip") || "").trim().toLowerCase();
   if (kategori === "vip" || vipFlag === "1" || vipFlag === "true") {
     return "vip";
+  }
+  if (kategori === "panitia") {
+    return "panitia";
   }
   return "reguler";
 }
@@ -264,17 +277,19 @@ export function formatSeatLabel(seatId: string): string {
   if (!parsed) return seatId;
   if (parsed.side === "kiri" || parsed.side === "kanan") {
     const sideLabel = parsed.side === "kiri" ? "Sayap Kiri" : "Sayap Kanan";
-    return `${sideLabel} · Baris ${parsed.row} · No. ${parsed.col}`;
+    return `${sideLabel} · Baris ${parsed.row} · Kursi ${parsed.col}`;
   }
   const section = SECTION_BY_ID[parsed.side as SeatSectionId];
   const sectionLabel = section
-    ? `${section.label} (${section.positionLabel})`
-    : String(parsed.side).toUpperCase();
-  return `${sectionLabel} · Baris ${parsed.row} · No. ${parsed.col}`;
+    ? section.label
+    : String(parsed.side)
+        .toUpperCase()
+        .replace(/^D([1-4])$/, "Blok $1");
+  return `${sectionLabel} · Baris ${parsed.row} · Kursi ${parsed.col}`;
 }
 
 export function isSeatAllowedForTier(seatId: string, tier: GuestTier): boolean {
-  if (tier === "vip") return false;
+  if (isNoSeatTier(tier)) return false;
   const parsed = parseSeatId(seatId);
   if (!parsed || parsed.isLegacy) return false;
   return parsed.tier === "reguler";
@@ -283,8 +298,8 @@ export function isSeatAllowedForTier(seatId: string, tier: GuestTier): boolean {
 export function buildInvitationLink(tier: GuestTier): string {
   if (typeof window === "undefined") return "";
   const url = new URL(window.location.origin + window.location.pathname);
-  if (tier === "vip") {
-    url.searchParams.set("kategori", "vip");
+  if (tier === "vip" || tier === "panitia") {
+    url.searchParams.set("kategori", tier);
   }
   return url.toString();
 }

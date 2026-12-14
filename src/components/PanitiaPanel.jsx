@@ -24,6 +24,7 @@ import {
 import {
   buildInvitationLink,
   buildRegistrationCode,
+  formatSeatLabel,
   getShortUidCode,
   OVERFLOW_REGULAR_SEATS,
   RECOMMENDED_REGULAR_SEATS,
@@ -60,6 +61,22 @@ function escapeCsvCell(value) {
     return `"${str.replace(/"/g, '""')}"`;
   }
   return str;
+}
+
+function getPanitiaRowSeatLabels(row) {
+  if (Array.isArray(row?.kursiIds) && row.kursiIds.length > 0) {
+    return row.kursiIds.map((id) => formatSeatLabel(id));
+  }
+  if (Array.isArray(row?.kursiLabels) && row.kursiLabels.length > 0) {
+    return row.kursiLabels.map((label) =>
+      String(label)
+        .replace(/\bDeret\s+([1-4])\b/gi, "Blok $1")
+        .replace(/\s*\((Kiri|Kiri Tengah|Kanan Tengah|Kanan Pojok)\)/gi, "")
+        .replace(/·\s*No\.\s+(\d+)/i, "· Kursi $1")
+        .trim()
+    );
+  }
+  return [];
 }
 
 function formatPanitiaLoadError(err) {
@@ -203,9 +220,8 @@ export default function PanitiaPanel({ onBack }) {
       const companions = Array.isArray(row.namaPendamping)
         ? row.namaPendamping.join(" ").toLowerCase()
         : "";
-      const seatsText = Array.isArray(row.kursiLabels)
-        ? row.kursiLabels.join(" ").toLowerCase()
-        : "";
+      const formattedSeats = getPanitiaRowSeatLabels(row);
+      const seatsText = formattedSeats.join(" ").toLowerCase();
       const rowUid = row.uid || row.id || "";
       const shortUid = getShortUidCode(rowUid, row.namaLengkap).toLowerCase();
       const regCode = buildRegistrationCode(rowUid, row.namaLengkap).toLowerCase();
@@ -240,6 +256,13 @@ export default function PanitiaPanel({ onBack }) {
     ];
     const rows = filteredGuests.map((item) => {
       const itemUid = item.uid || item.id || "";
+      const formattedSeats = getPanitiaRowSeatLabels(item);
+      const tierText =
+        item.kategoriTamu === "vip"
+          ? "VIP"
+          : item.kategoriTamu === "panitia"
+          ? "Panitia"
+          : "Reguler";
       return [
         formatWitaDateTime(item.createdAt),
         getShortUidCode(itemUid, item.namaLengkap),
@@ -247,11 +270,13 @@ export default function PanitiaPanel({ onBack }) {
         item.namaLengkap,
         item.googleEmail || "",
         `'${item.nomorHp}`,
-        item.kategoriTamu === "vip" ? "VIP" : "Reguler",
-        Array.isArray(item.kursiLabels) && item.kursiLabels.length > 0
-          ? item.kursiLabels.join(" | ")
+        tierText,
+        formattedSeats.length > 0
+          ? formattedSeats.join(" | ")
           : item.kategoriTamu === "vip"
           ? "Area VIP (tanpa nomor kursi)"
+          : item.kategoriTamu === "panitia"
+          ? "Area Panitia (tanpa nomor kursi)"
           : "",
         item.alamat,
         item.sumberUndangan,
@@ -393,14 +418,14 @@ export default function PanitiaPanel({ onBack }) {
           </div>
         ) : (
           <div className="space-y-8 pt-8">
-            {/* Tombol salin cepat link VIP vs Reguler */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-[#E9E6EC]">
+            {/* Tombol salin cepat link VIP, Panitia, & Reguler */}
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-6 border-b border-[#E9E6EC]">
               <div>
                 <p className="text-sm font-semibold text-[#0A0010]">
-                  Tautan Undangan Berbeda (VIP vs Reguler)
+                  Tautan Undangan Berbeda (VIP, Panitia, &amp; Reguler)
                 </p>
                 <p className="text-xs sm:text-sm text-[#6B5B75] mt-0.5">
-                  Bagikan link VIP untuk tamu VIP (tanpa pilih kursi &amp; jumlah peserta bebas), dan link Reguler untuk denah 4 deret (7–7–6–7) kapasitas 450 kursi.
+                  Bagikan link VIP atau Panitia untuk pendataan tanpa pilih kursi (peserta bebas), dan link Reguler untuk pemilihan kursi pada denah 4 blok.
                 </p>
               </div>
 
@@ -424,6 +449,23 @@ export default function PanitiaPanel({ onBack }) {
 
                 <button
                   type="button"
+                  onClick={() => handleCopyInvitationLink("panitia")}
+                  className="min-h-[44px] px-4 py-2 rounded-lg border border-[#059669] bg-white hover:bg-[#059669] hover:text-white text-sm font-semibold text-[#065F46] inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  {copiedTier === "panitia" ? (
+                    <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  ) : (
+                    <Copy className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  )}
+                  <span>
+                    {copiedTier === "panitia"
+                      ? CONTENT.panitia.linkCopiedLabel
+                      : CONTENT.panitia.copyPanitiaLink}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
                   onClick={() => handleCopyInvitationLink("reguler")}
                   className="min-h-[44px] px-4 py-2 rounded-lg border border-[#8A00B8] bg-white hover:bg-[#8A00B8] hover:text-white text-sm font-semibold text-[#8A00B8] inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
@@ -441,7 +483,7 @@ export default function PanitiaPanel({ onBack }) {
               </div>
             </div>
 
-            {/* 4 metrik ringkasan: Pendaftar, Peserta, Peserta VIP, Kursi Reguler (450 kapasitas total) */}
+            {/* 4 metrik ringkasan: Pendaftar, Peserta, VIP & Panitia, Kursi Reguler */}
             <div className="grid grid-cols-2 sm:grid-cols-4 border-y border-[#E9E6EC] divide-y sm:divide-y-0 sm:divide-x divide-[#E9E6EC]">
               <div className="py-5 pr-4">
                 <p className="text-xs font-medium text-[#6B5B75]">
@@ -466,11 +508,16 @@ export default function PanitiaPanel({ onBack }) {
                   {CONTENT.panitia.vipOccupancyLabel}
                 </p>
                 <p className="mt-1 font-serif text-3xl sm:text-4xl font-semibold text-[#9B793E] tabular-nums">
-                  {summary.vipGuestsCount ?? summary.vipSeatsCount}
+                  {(summary.vipGuestsCount ?? summary.vipSeatsCount) +
+                    (summary.panitiaGuestsCount ?? 0)}
                   <span className="text-sm font-sans font-medium text-[#6B5B75]">
                     {" "}
                     orang
                   </span>
+                </p>
+                <p className="mt-1 text-[11px] text-[#6B5B75] tabular-nums">
+                  VIP: {summary.vipGuestsCount ?? summary.vipSeatsCount} · Panitia:{" "}
+                  {summary.panitiaGuestsCount ?? 0}
                 </p>
               </div>
 
@@ -486,7 +533,7 @@ export default function PanitiaPanel({ onBack }) {
                   </span>
                 </p>
                 <p className="mt-1 text-[11px] text-[#6B5B75] tabular-nums">
-                  Kursi konsumsi: {Math.min(summary.regulerSeatsCount, RECOMMENDED_REGULAR_SEATS)}/{RECOMMENDED_REGULAR_SEATS} · Total {TOTAL_SEATS} ({TOTAL_RECOMMENDED_SEATS} + {OVERFLOW_REGULAR_SEATS})
+                  Utama: {Math.min(summary.regulerSeatsCount, RECOMMENDED_REGULAR_SEATS)}/{RECOMMENDED_REGULAR_SEATS} · Total {TOTAL_SEATS} ({TOTAL_RECOMMENDED_SEATS} + {OVERFLOW_REGULAR_SEATS})
                 </p>
               </div>
             </div>
@@ -516,7 +563,8 @@ export default function PanitiaPanel({ onBack }) {
                 >
                   <option value="ALL">{CONTENT.panitia.allTiersLabel}</option>
                   <option value="vip">VIP (Area Khusus)</option>
-                  <option value="reguler">Reguler (4 Deret)</option>
+                  <option value="panitia">Panitia &amp; Pengisi (Area Khusus)</option>
+                  <option value="reguler">Reguler (4 Blok)</option>
                 </select>
 
                 <select
@@ -598,18 +646,31 @@ export default function PanitiaPanel({ onBack }) {
                             className={`py-4 px-4 font-semibold whitespace-nowrap ${
                               row.kategoriTamu === "vip"
                                 ? "text-[#9B793E]"
+                                : row.kategoriTamu === "panitia"
+                                ? "text-[#065F46]"
                                 : "text-[#6B5B75]"
                             }`}
                           >
-                            {row.kategoriTamu === "vip" ? "VIP" : "Reguler"}
+                            {row.kategoriTamu === "vip"
+                              ? "VIP"
+                              : row.kategoriTamu === "panitia"
+                              ? "Panitia"
+                              : "Reguler"}
                           </td>
-                          <td className="py-4 px-4 text-[#1A0B22] tabular-nums max-w-[240px]">
-                            {Array.isArray(row.kursiLabels) &&
-                            row.kursiLabels.length > 0
-                              ? row.kursiLabels.join(", ")
-                              : row.kategoriTamu === "vip"
-                              ? "Area VIP (tanpa kursi)"
-                              : "–"}
+                          <td className="py-4 px-4 text-[#1A0B22] tabular-nums max-w-[260px]">
+                            {(() => {
+                              const formattedSeats = getPanitiaRowSeatLabels(row);
+                              if (formattedSeats.length > 0) {
+                                return formattedSeats.join(", ");
+                              }
+                              if (row.kategoriTamu === "vip") {
+                                return "Area VIP (tanpa kursi)";
+                              }
+                              if (row.kategoriTamu === "panitia") {
+                                return "Area Panitia (tanpa kursi)";
+                              }
+                              return "–";
+                            })()}
                           </td>
                           <td className="py-4 px-4 text-right font-semibold text-[#8A00B8] tabular-nums">
                             {row.jumlahPeserta}
@@ -648,20 +709,39 @@ export default function PanitiaPanel({ onBack }) {
                           </p>
                         </div>
                         <span className="text-xs font-semibold text-[#8A00B8] tabular-nums shrink-0">
-                          {row.kategoriTamu === "vip" ? "VIP" : "Reguler"} ·{" "}
-                          {row.jumlahPeserta} orang
+                          {row.kategoriTamu === "vip"
+                            ? "VIP"
+                            : row.kategoriTamu === "panitia"
+                            ? "Panitia"
+                            : "Reguler"}{" "}
+                          · {row.jumlahPeserta} orang
                         </span>
                       </div>
-                      {Array.isArray(row.kursiLabels) &&
-                      row.kursiLabels.length > 0 ? (
-                        <p className="text-sm font-medium text-[#0A0010] tabular-nums">
-                          Kursi: {row.kursiLabels.join(", ")}
-                        </p>
-                      ) : row.kategoriTamu === "vip" ? (
-                        <p className="text-sm font-medium text-[#9B793E]">
-                          Area VIP (tanpa kursi)
-                        </p>
-                      ) : null}
+                      {(() => {
+                        const formattedSeats = getPanitiaRowSeatLabels(row);
+                        if (formattedSeats.length > 0) {
+                          return (
+                            <p className="text-sm font-medium text-[#0A0010] tabular-nums">
+                              Kursi: {formattedSeats.join(", ")}
+                            </p>
+                          );
+                        }
+                        if (row.kategoriTamu === "vip") {
+                          return (
+                            <p className="text-sm font-medium text-[#9B793E]">
+                              Area VIP (tanpa kursi)
+                            </p>
+                          );
+                        }
+                        if (row.kategoriTamu === "panitia") {
+                          return (
+                            <p className="text-sm font-medium text-[#065F46]">
+                              Area Panitia (tanpa kursi)
+                            </p>
+                          );
+                        }
+                        return null;
+                      })()}
                       <p className="text-sm text-[#1A0B22] tabular-nums">
                         {row.nomorHp} ·{" "}
                         <span className="text-[#6B5B75]">{row.sumberUndangan}</span>

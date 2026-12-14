@@ -13,13 +13,17 @@ export const CONTENT = {
     openButton: "Buka Undangan",
     formStepTitle: "Konfirmasi Kehadiran & Pilih Kursi",
     formStepTitleVip: "Konfirmasi Kehadiran VIP",
+    formStepTitlePanitia: "Konfirmasi Kehadiran Panitia",
     formStepSubtitle:
       "Mohon isi data berikut satu kali saja serta pilih nomor kursi Anda pada denah untuk membuka undangan.",
     formStepSubtitleVip:
       "Mohon isi data berikut satu kali saja (tanpa perlu memilih nomor kursi) untuk membuka undangan VIP Anda.",
+    formStepSubtitlePanitia:
+      "Mohon isi data berikut satu kali saja (tanpa perlu memilih nomor kursi) untuk pendataan kehadiran Panitia & Pengisi Acara.",
     backButton: "Kembali ke sambutan",
     tierVipLabel: "Undangan VIP · Area Khusus",
-    tierRegulerLabel: "Undangan Reguler · 4 Deret (Kiri – Kanan)",
+    tierPanitiaLabel: "Undangan Panitia · Area Khusus",
+    tierRegulerLabel: "Undangan",
     googleGateTitle: "Masuk dengan Akun Google",
     googleGateDescription:
       "Untuk mencegah pengisian ulang dan menjaga ketersediaan kursi, setiap akun Google hanya dapat mendaftar satu kali. Jika Anda sudah pernah mendaftar sebelumnya atau baru membersihkan cache, undangan dan nomor kursi Anda akan otomatis dipulihkan.",
@@ -97,8 +101,10 @@ export const CONTENT = {
         "Total maksimal 3 peserta per undangan (Anda + maksimal 2 peserta, termasuk anak-anak). Jika lebih dari 3 orang, silakan gunakan undangan baru.",
       guestCountHintVip:
         "Isi total peserta yang hadir bersama Anda (termasuk anak-anak). Khusus undangan VIP tidak dibatasi maksimal 3 orang.",
+      guestCountHintPanitia:
+        "Isi total peserta yang hadir bersama Anda (termasuk anggota/anak-anak). Khusus undangan Panitia tidak dibatasi maksimal 3 orang.",
       guestCountChildrenNote:
-        "Catatan: Anak-anak yang ikut hadir juga dihitung dalam jumlah peserta di atas (berlaku untuk Reguler maupun VIP).",
+        "Catatan: Anak-anak yang ikut hadir juga dihitung dalam jumlah peserta di atas (berlaku untuk Reguler, VIP, maupun Panitia).",
       guestCountLimitReached:
         "Batas maksimal 3 peserta per undangan tercapai (Anda + 2 teman). Jika lebih dari 3 orang, silakan gunakan undangan baru.",
       guestCountDecreaseLabel: "Kurangi jumlah peserta",
@@ -113,21 +119,23 @@ export const CONTENT = {
     seats: {
       sectionTitle: "Pilih Nomor Kursi Anda",
       vipHelper:
-        "Untuk undangan VIP, tempat duduk sudah disiapkan di area VIP bagian depan (Deret 2 & Deret 3 Baris 1–3).",
-      regulerHelper:
-        "Denah memiliki 4 deret (7 – 7 – 6 – 7) dengan total kapasitas 450 kursi. 300 kursi pertama mendapat konsumsi; 150 kursi tambahan otomatis dibuka apabila kapasitas 300 kursi tersebut sudah terisi penuh.",
+        "Untuk undangan VIP, tempat duduk sudah disiapkan di area VIP bagian depan (Blok 2 & Blok 3 Baris 1–3).",
+      regulerHelper: "",
       vipNoSeatTitle: "Area Duduk Tamu VIP",
       vipNoSeatBody:
         "Untuk undangan VIP, Anda tidak perlu memilih atau mengisi nomor kursi. Tempat duduk akan disiapkan dan diarahkan oleh panitia di area VIP.",
+      panitiaNoSeatTitle: "Area Duduk Panitia & Pengisi",
+      panitiaNoSeatBody:
+        "Untuk undangan Panitia & Pengisi Acara, Anda tidak perlu memilih atau mengisi nomor kursi. Tempat duduk sudah disediakan di area Panitia (Blok 4 sisi kanan, 60 kursi).",
       stageLabel: "PANGGUNG",
       vipZoneOrientation:
-        "Deret 2 & Deret 3 (Baris 1–3) merupakan Area VIP (39 kursi) · Deret 4 bagian depan merupakan Area Panitia & Pengisi (40 kursi)",
+        "Blok 2 & Blok 3 (Baris 1–3) merupakan Area VIP (39 kursi) · Blok 4 sisi kanan depan merupakan Area Panitia & Pengisi (60 kursi)",
       regulerBehindOrientation: "Area Reguler tersedia pada kursi berwarna putih.",
       selectedEmpty: "Belum ada kursi dipilih.",
       clearSelection: "Ulangi pilihan kursi",
       loadingLabel: "Memuat ketersediaan kursi...",
       zoneFullMessage:
-        "Seluruh 450 kursi (300 konsumsi + 150 tambahan) sudah terisi penuh. Silakan hubungi panitia untuk bantuan penempatan.",
+        "Seluruh kursi sudah terisi penuh. Silakan hubungi panitia untuk bantuan penempatan.",
     },
     submitLabel: "Kirim & Buka Undangan",
     submittingLabel: "Menyimpan data & kursi...",
@@ -162,6 +170,8 @@ export const CONTENT = {
         "Total peserta harus antara 1 hingga {max} orang (termasuk Anda). Jika lebih dari 3 orang, gunakan undangan baru.",
       guestCountRangeVip:
         "Total peserta VIP harus antara 1 hingga {max} orang (termasuk Anda).",
+      guestCountRangePanitia:
+        "Total peserta Panitia harus antara 1 hingga {max} orang (termasuk Anda).",
       companionRequired: "Nama teman ke-{index} wajib diisi.",
       companionMin: "Nama teman ke-{index} minimal 3 karakter.",
       companionChars:
@@ -205,7 +215,7 @@ export const CONTENT = {
     kicker: "Panel Panitia",
     title: "Daftar Tamu & Pemantauan Kursi",
     subtitle:
-      "Pantau daftar tamu, kategori VIP/Reguler, serta keterisian 450 kursi (300 kursi konsumsi + 150 tambahan) dari 4 deret (7-7-6-7) secara langsung dari database Firebase.",
+      "Pantau daftar tamu, kategori VIP/Panitia/Reguler, serta keterisian kursi dari 4 blok (7-7-6-7) secara langsung dari database Firebase.",
     backToInvitation: "Kembali ke Undangan",
     signInTitle: "Masuk sebagai Panitia",
     signInDescription:
@@ -217,11 +227,12 @@ export const CONTENT = {
     exportCsvButton: "Unduh CSV",
     retryButton: "Coba Lagi",
     copyVipLink: "Salin Link Undangan VIP",
+    copyPanitiaLink: "Salin Link Undangan Panitia",
     copyRegulerLink: "Salin Link Undangan Reguler",
     linkCopiedLabel: "Tersalin",
     totalRegistrationsLabel: "Total Pendaftar",
     totalGuestsLabel: "Total Peserta Hadir",
-    vipOccupancyLabel: "Total Peserta VIP",
+    vipOccupancyLabel: "Peserta VIP & Panitia",
     regulerOccupancyLabel: "Kursi Reguler Terisi",
     searchPlaceholder:
       "Cari nama, UID 6 digit, kode registrasi, nomor HP, atau kursi...",

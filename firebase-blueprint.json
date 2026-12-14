@@ -73,28 +73,28 @@
         },
         "jumlahPeserta": {
           "type": "integer",
-          "description": "Total jumlah peserta yang didaftarkan (Reguler: 1 hingga 3 orang; VIP: 1 hingga 100 orang tanpa batas 3)."
+          "description": "Total jumlah peserta yang didaftarkan (Reguler: 1 hingga 3 orang; VIP & Panitia: 1 hingga 100 orang tanpa batas 3)."
         },
         "namaPendamping": {
           "type": "array",
-          "description": "Daftar nama peserta/teman yang dibawa (jumlahPeserta - 1; Reguler maks. 2, VIP mengikuti jumlah peserta)."
+          "description": "Daftar nama peserta/teman yang dibawa (jumlahPeserta - 1; Reguler maks. 2, VIP & Panitia mengikuti jumlah peserta)."
         },
         "companionHashes": {
           "type": "array",
-          "description": "Daftar hash SHA-256 nama teman kanonik untuk penguncian nama ganda pada kategori Reguler (kosong untuk VIP)."
+          "description": "Daftar hash SHA-256 nama teman kanonik untuk penguncian nama ganda pada kategori Reguler (kosong untuk VIP & Panitia)."
         },
         "kategoriTamu": {
           "type": "string",
-          "description": "Kategori undangan tamu (vip tanpa pilih kursi atau reguler untuk Baris 3-15).",
-          "enum": ["vip", "reguler"]
+          "description": "Kategori undangan tamu (vip/panitia tanpa pilih kursi atau reguler dengan pemilihan kursi di denah).",
+          "enum": ["vip", "panitia", "reguler"]
         },
         "kursiIds": {
           "type": "array",
-          "description": "Daftar ID kanonik kursi yang dipilih untuk Reguler (1-3 kursi unik); kosong [] untuk VIP karena tidak perlu isi kursi."
+          "description": "Daftar ID kanonik kursi yang dipilih untuk Reguler (1-3 kursi unik); kosong [] untuk VIP & Panitia karena tidak perlu isi kursi."
         },
         "kursiLabels": {
           "type": "array",
-          "description": "Label kursi ramah baca untuk Reguler; kosong [] untuk VIP."
+          "description": "Label kursi ramah baca untuk Reguler; kosong [] untuk VIP & Panitia."
         },
         "createdAt": {
           "type": "string",
@@ -184,7 +184,7 @@
     },
     "SeatLock": {
       "title": "SeatLock",
-      "description": "Penanda keterisian kursi Reguler non-PII pada denah 4 deret (7-7-6-7 tanpa pilar, total 450 kursi ruangan: 300 kursi dapat konsumsi [39 VIP + 40 Panitia + 221 Reguler] serta 150 kursi tambahan yang terbuka saat 300 kursi penuh) untuk mencegah bentrok kursi secara atomik.",
+      "description": "Penanda keterisian kursi Reguler non-PII pada denah 4 blok (7-7-6-7 tanpa pilar, 300 kursi utama [39 VIP + 60 Panitia + 201 Reguler] serta 150 kursi tambahan yang terbuka saat 300 kursi penuh) untuk mencegah bentrok kursi secara atomik.",
       "type": "object",
       "properties": {
         "tier": {
@@ -194,16 +194,16 @@
         },
         "side": {
           "type": "string",
-          "description": "Posisi deret ruangan: d1 (Kiri), d2 (Kiri Tengah), d3 (Kanan Tengah), d4 (Kanan Pojok).",
+          "description": "Posisi blok ruangan: d1 (Kiri), d2 (Kiri Tengah), d3 (Kanan Tengah), d4 (Kanan Pojok).",
           "enum": ["d1", "d2", "d3", "d4"]
         },
         "row": {
           "type": "integer",
-          "description": "Nomor baris kursi (1 hingga 12 untuk kuota konsumsi 300 kursi; 13 hingga 18 untuk 150 kursi tambahan)."
+          "description": "Nomor baris kursi (1 hingga 12 untuk area utama 300 kursi; 13 hingga 18 untuk area cadangan)."
         },
         "col": {
           "type": "integer",
-          "description": "Nomor kolom kursi dalam deret (1 hingga 7 untuk D1/D2/D4, 1 hingga 6 untuk D3)."
+          "description": "Nomor kolom kursi dalam blok (1 hingga 7 untuk D1/D2/D4, 1 hingga 6 untuk D3)."
         },
         "phoneHash": {
           "type": "string",
@@ -257,7 +257,7 @@
       "schema": {
         "$ref": "#/entities/SeatLock"
       },
-      "description": "Koleksi status keterisian kursi Reguler tanpa PII (ID: D1-01-01 s.d. D4-18-04 pada denah 4 deret 7-7-6-7 dengan kapasitas total 450 kursi) untuk tampilan ketersediaan real-time dan penguncian anti-bentrok."
+      "description": "Koleksi status keterisian kursi Reguler tanpa PII (ID: D1-01-01 s.d. D4-18-04 pada denah 4 blok 7-7-6-7) untuk tampilan ketersediaan real-time dan penguncian anti-bentrok."
     }
   }
 }

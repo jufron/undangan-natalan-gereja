@@ -1,5 +1,5 @@
 import { CONTENT } from "../config/content";
-import { isSeatAllowedForTier } from "./seats";
+import { isNoSeatTier, isSeatAllowedForTier, normalizeGuestTier } from "./seats";
 
 export const ALLOWED_SOURCES = CONTENT.rsvp.fields.sourceOptions;
 export const PERSON_NAME_REGEX = /^[A-Za-z'., -]+$/;
@@ -169,14 +169,19 @@ export function validateRsvpForm(values, maxGuests = 3) {
     errors.sumberUndangan = v.sourceRequired;
   }
 
-  const tier = values.kategoriTamu === "vip" ? "vip" : "reguler";
-  const effectiveMax = tier === "vip" ? Math.max(4, Number(maxGuests) || 100) : maxGuests;
+  const tier = normalizeGuestTier(values.kategoriTamu);
+  const noSeatTier = isNoSeatTier(tier);
+  const effectiveMax = noSeatTier ? Math.max(4, Number(maxGuests) || 100) : maxGuests;
 
   const count = Number(values.jumlahPeserta);
   if (!Number.isInteger(count) || count < 1 || count > effectiveMax) {
-    errors.jumlahPeserta = (
-      tier === "vip" ? v.guestCountRangeVip : v.guestCountRange
-    ).replace("{max}", String(effectiveMax));
+    const rangeMsg =
+      tier === "panitia"
+        ? v.guestCountRangePanitia
+        : tier === "vip"
+        ? v.guestCountRangeVip
+        : v.guestCountRange;
+    errors.jumlahPeserta = rangeMsg.replace("{max}", String(effectiveMax));
   }
 
   const mainCanonicalName = canonicalizePersonName(values.namaLengkap);
@@ -212,7 +217,7 @@ export function validateRsvpForm(values, maxGuests = 3) {
     }
   }
 
-  if (tier !== "vip") {
+  if (!noSeatTier) {
     const selectedSeats = Array.isArray(values.kursiIds) ? values.kursiIds : [];
     if (Number.isInteger(count) && selectedSeats.length !== count) {
       errors.kursiIds = v.seatsCountMismatch.replace("{count}", String(count));

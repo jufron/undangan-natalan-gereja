@@ -7,15 +7,12 @@ import {
   formatShortSeatCode,
   getSeatCellKind,
   getSeatZoneTier,
-  OVERFLOW_REGULAR_SEATS,
   OVERFLOW_START_ROW,
   RECOMMENDED_MAX_ROW,
-  RECOMMENDED_REGULAR_SEATS,
   SEAT_SECTIONS,
   TOTAL_PANITIA_SEATS,
   TOTAL_RECOMMENDED_SEATS,
   TOTAL_ROWS,
-  TOTAL_SEATS,
   TOTAL_VIP_SEATS,
 } from "../utils/seats";
 
@@ -46,9 +43,9 @@ function sectionHasRowCells(section, row) {
 }
 
 /**
- * Denah interaktif 4 deret (7 - 7 - 6 - 7) tanpa pilar dengan gambar panggung & 450 kursi:
- * - 300 kursi konsumsi (Baris 1-12): 39 VIP + 40 Panitia & Pengisi + 221 Reguler.
- * - 150 kursi tambahan (Baris 13-18): HANYA tampil saat seluruh kursi Reguler pada area 300 terisi penuh.
+ * Denah interaktif 4 blok (7 - 7 - 6 - 7) tanpa pilar dengan gambar panggung:
+ * - Zona utama 300 kursi (Baris 1-12): 39 VIP + 60 Panitia & Pengisi + 201 Reguler.
+ * - Baris 13-18 otomatis terbuka saat seluruh kursi Reguler pada area 300 terisi penuh.
  */
 export default function SeatMapPicker({
   targetCount,
@@ -175,8 +172,8 @@ export default function SeatMapPicker({
       return (
         <div
           key={`${section.id}-${row}-${col}-vip`}
-          title={`${section.label} (${section.positionLabel}) · Baris ${row} · No. ${col} — Khusus VIP`}
-          aria-label={`${section.label} Baris ${row} No. ${col} — Area VIP`}
+          title={`${section.label} (${section.positionLabel}) · Baris ${row} · Kursi ${col} — Khusus VIP`}
+          aria-label={`${section.label} Baris ${row} Kursi ${col} — Area VIP`}
           className="h-9 rounded border border-[#D97706]/50 bg-[#F59E0B]/20 text-[#92400E] flex items-center justify-center text-[10px] font-semibold select-none cursor-not-allowed"
         >
           VIP
@@ -188,8 +185,8 @@ export default function SeatMapPicker({
       return (
         <div
           key={`${section.id}-${row}-${col}-panitia`}
-          title={`${section.label} (${section.positionLabel}) · Baris ${row} · No. ${col} — Khusus Panitia & Pengisi`}
-          aria-label={`${section.label} Baris ${row} No. ${col} — Area Panitia & Pengisi`}
+          title={`${section.label} (${section.positionLabel}) · Baris ${row} · Kursi ${col} — Khusus Panitia & Pengisi`}
+          aria-label={`${section.label} Baris ${row} Kursi ${col} — Area Panitia & Pengisi`}
           className="h-9 rounded border border-[#059669]/45 bg-[#10B981]/20 text-[#065F46] flex items-center justify-center text-[10px] font-semibold select-none cursor-not-allowed"
         >
           P
@@ -254,7 +251,7 @@ export default function SeatMapPicker({
       return (
         <div
           key={`m-${section.id}-${row}-${col}-vip`}
-          aria-label={`${section.label} Baris ${row} No. ${col} — Area VIP`}
+          aria-label={`${section.label} Baris ${row} Kursi ${col} — Area VIP`}
           className="min-h-[44px] rounded-md border border-[#D97706]/50 bg-[#F59E0B]/20 text-[#92400E] flex items-center justify-center text-[10px] font-semibold select-none cursor-not-allowed"
         >
           VIP
@@ -266,7 +263,7 @@ export default function SeatMapPicker({
       return (
         <div
           key={`m-${section.id}-${row}-${col}-panitia`}
-          aria-label={`${section.label} Baris ${row} No. ${col} — Area Panitia & Pengisi`}
+          aria-label={`${section.label} Baris ${row} Kursi ${col} — Area Panitia & Pengisi`}
           className="min-h-[44px] rounded-md border border-[#059669]/45 bg-[#10B981]/20 text-[#065F46] flex items-center justify-center text-[10px] font-semibold select-none cursor-not-allowed"
         >
           Panitia
@@ -375,9 +372,11 @@ export default function SeatMapPicker({
           <h3 className="font-serif text-2xl sm:text-3xl font-semibold text-[#0A0010] tracking-tight">
             {CONTENT.rsvp.seats.sectionTitle}
           </h3>
-          <p className="mt-1.5 text-sm text-[#6B5B75] leading-relaxed max-w-2xl">
-            {CONTENT.rsvp.seats.regulerHelper}
-          </p>
+          {CONTENT.rsvp.seats.regulerHelper && (
+            <p className="mt-1.5 text-sm text-[#6B5B75] leading-relaxed max-w-2xl">
+              {CONTENT.rsvp.seats.regulerHelper}
+            </p>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-3 shrink-0">
@@ -415,59 +414,24 @@ export default function SeatMapPicker({
         </div>
       </div>
 
-      {/* Ringkasan Kapasitas Ruangan 450 Kursi (300 Dapat Konsumsi + 150 Tambahan) */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 border-y border-[#E9E6EC] divide-y sm:divide-y-0 sm:divide-x divide-[#E9E6EC]">
-        <div className="py-3.5 sm:pr-4">
+      {/* Ringkasan Kapasitas Total 300 Kursi */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-3.5 border-y border-[#E9E6EC]">
+        <div>
           <p className="text-[11px] font-semibold tracking-[0.08em] uppercase text-[#6B5B75]">
-            Total Kapasitas Ruangan
+            Total Kursi
           </p>
           <p className="mt-0.5 font-serif text-xl sm:text-2xl font-semibold text-[#0A0010] tabular-nums">
-            {TOTAL_SEATS} Kursi
-          </p>
-          <p className="text-xs text-[#6B5B75]">4 Deret (7 – 7 – 6 – 7)</p>
-        </div>
-
-        <div className="py-3.5 sm:px-5">
-          <p className="text-[11px] font-semibold tracking-[0.08em] uppercase text-[#9B793E]">
-            Kursi Dapat Konsumsi
-          </p>
-          <p className="mt-0.5 font-serif text-xl sm:text-2xl font-semibold text-[#0A0010] tabular-nums">
-            {TOTAL_RECOMMENDED_SEATS} Kursi
-          </p>
-          <p className="text-xs text-[#6B5B75] tabular-nums">
-            {isOverflowUnlocked ? (
-              <span className="font-semibold text-[#7A5B21]">
-                Penuh (0 dari {RECOMMENDED_REGULAR_SEATS} Reguler tersisa)
-              </span>
-            ) : (
-              <span>
-                Tersedia{" "}
-                <strong className="text-[#8A00B8]">{recommendedAvailable}</strong>{" "}
-                dari {RECOMMENDED_REGULAR_SEATS} kursi Reguler
-              </span>
-            )}
+            {TOTAL_RECOMMENDED_SEATS} Kursi{" "}
+            <span className="font-sans text-xs font-normal text-[#6B5B75]">
+              · 4 Blok (7 – 7 – 6 – 7)
+            </span>
           </p>
         </div>
 
-        <div className="py-3.5 sm:pl-5">
-          <p className="text-[11px] font-semibold tracking-[0.08em] uppercase text-[#6B5B75]">
-            Kursi Tambahan (Baris {OVERFLOW_START_ROW}–{TOTAL_ROWS})
-          </p>
-          <p className="mt-0.5 font-serif text-xl sm:text-2xl font-semibold text-[#0A0010] tabular-nums">
-            {OVERFLOW_REGULAR_SEATS} Kursi
-          </p>
-          <p className="text-xs text-[#6B5B75] tabular-nums">
-            {isOverflowUnlocked ? (
-              <span>
-                Terbuka ·{" "}
-                <strong className="text-[#8A00B8]">{overflowAvailable}</strong>{" "}
-                kursi tersedia
-              </span>
-            ) : (
-              "Dibuka otomatis jika kapasitas 300 penuh"
-            )}
-          </p>
-        </div>
+        <p className="text-xs sm:text-sm text-[#6B5B75] tabular-nums">
+          Kursi Reguler tersedia:{" "}
+          <strong className="text-[#8A00B8]">{totalSelectableAvailable}</strong>
+        </p>
       </div>
 
       {/* Legenda status kursi & zona ruangan (tanpa pilar) */}
@@ -634,10 +598,8 @@ export default function SeatMapPicker({
             >
               Saat ini tersisa{" "}
               <strong className="tabular-nums">{recommendedAvailable}</strong> kursi
-              pada kuota 300 kursi konsumsi (Anda membutuhkan{" "}
-              <strong className="tabular-nums">{targetCount}</strong> kursi). Area
-              tambahan {OVERFLOW_REGULAR_SEATS} kursi akan otomatis terbuka setelah
-              kapasitas 300 kursi penuh.
+              tersedia (Anda membutuhkan{" "}
+              <strong className="tabular-nums">{targetCount}</strong> kursi).
             </div>
           )}
 
@@ -646,18 +608,13 @@ export default function SeatMapPicker({
               role="status"
               className="rounded-lg border border-[#8A00B8]/25 bg-[#FBF8FD] px-4 py-3 text-xs sm:text-sm text-[#3B0052]"
             >
-              Seluruh 300 kursi konsumsi telah terisi penuh.{" "}
-              <strong>
-                {OVERFLOW_REGULAR_SEATS} kursi tambahan (Baris {OVERFLOW_START_ROW}–
-                {TOTAL_ROWS})
-              </strong>{" "}
-              kini telah dibuka dan dapat dipilih.
+              Kursi area utama telah terisi penuh. Kursi lanjutan kini telah dibuka dan dapat dipilih.
             </div>
           )}
 
-          {/* TAMPILAN DESKTOP: 4 Deret Lengkap (7 - 7 - 6 - 7) Sejajar */}
+          {/* TAMPILAN DESKTOP: 4 Blok Lengkap (7 - 7 - 6 - 7) Sejajar */}
           <div className="hidden lg:block space-y-2.5">
-            {/* Header 4 Deret */}
+            {/* Header 4 Blok */}
             <div className="flex items-end gap-4">
               <div className="w-8 shrink-0 text-right text-[11px] font-semibold text-[#6B5B75] pb-1">
                 Brs
@@ -691,13 +648,12 @@ export default function SeatMapPicker({
             {/* Zona Utama 300 Kursi Rekomendasi (Baris 1 - 12) */}
             <div className="space-y-1.5">{renderDesktopRows(RECOMMENDED_ROWS)}</div>
 
-            {/* Zona Tambahan 150 Kursi (Baris 13 - 18): HANYA tampil saat 300 penuh */}
+            {/* Zona Tambahan (Baris 13 - 18): HANYA tampil saat 300 penuh */}
             {isOverflowUnlocked && (
               <div className="pt-4 mt-3 border-t-2 border-dashed border-[#8A00B8]/30 space-y-2">
                 <div className="flex items-center justify-between pl-12 text-xs font-semibold text-[#3B0052]">
                   <span>
-                    Area Tambahan · {OVERFLOW_REGULAR_SEATS} Kursi (Baris{" "}
-                    {OVERFLOW_START_ROW}–{TOTAL_ROWS})
+                    Area Lanjutan (Baris {OVERFLOW_START_ROW}–{TOTAL_ROWS})
                   </span>
                   <span className="tabular-nums text-[#8A00B8]">
                     {overflowAvailable} tersedia
@@ -707,7 +663,7 @@ export default function SeatMapPicker({
               </div>
             )}
 
-            {/* Ringkasan Kapasitas Bawah per Deret */}
+            {/* Ringkasan Kapasitas Bawah per Blok */}
             <div className="flex items-center gap-4 pt-2 border-t border-[#E9E6EC]">
               <div className="w-8 shrink-0" aria-hidden="true" />
               {SEAT_SECTIONS.map((section) => {
@@ -736,7 +692,7 @@ export default function SeatMapPicker({
             </div>
           </div>
 
-          {/* TAMPILAN PONSEL & TABLET: Pemilih 4 Deret (7 - 7 - 6 - 7) */}
+          {/* TAMPILAN PONSEL & TABLET: Pemilih 4 Blok (7 - 7 - 6 - 7) */}
           <div className="lg:hidden space-y-4">
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1.5 bg-[#E9E6EC]/75 rounded-lg">
               {SEAT_SECTIONS.map((section) => {
@@ -778,12 +734,9 @@ export default function SeatMapPicker({
                 </strong>{" "}
                 — {activeSection.cols} kolom (
                 {isOverflowUnlocked
-                  ? `${
-                      activeSection.recommendedTotalSeats +
-                      activeSection.overflowTotalSeats
-                    } total kursi`
-                  : `${activeSection.recommendedTotalSeats} kursi konsumsi`}
-                )
+                  ? sectionStats[activeSection.id].overflowAvailable
+                  : sectionStats[activeSection.id].recommendedAvailable}{" "}
+                kursi tersedia)
               </span>
             </div>
 
@@ -794,7 +747,7 @@ export default function SeatMapPicker({
                 <div className="pt-3 mt-2 border-t-2 border-dashed border-[#8A00B8]/30 space-y-2.5">
                   <div className="flex items-center justify-between text-xs font-semibold text-[#3B0052] px-1">
                     <span>
-                      Area Tambahan ({OVERFLOW_START_ROW}–{TOTAL_ROWS})
+                      Area Lanjutan ({OVERFLOW_START_ROW}–{TOTAL_ROWS})
                     </span>
                     <span className="tabular-nums text-[#8A00B8]">
                       {sectionStats[activeSection.id].overflowAvailable} tersedia

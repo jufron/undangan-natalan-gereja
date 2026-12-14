@@ -30,6 +30,7 @@ function isLocalSessionValidForUser(localSession, uid) {
   if (!localSession?.unlocked || localSession.uid !== uid) return false;
   const hasRequiredSeats =
     localSession.kategoriTamu === "vip" ||
+    localSession.kategoriTamu === "panitia" ||
     (Array.isArray(localSession.kursiIds) && localSession.kursiIds.length > 0);
   return (
     hasRequiredSeats &&

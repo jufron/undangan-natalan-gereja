@@ -3,7 +3,12 @@ import { EVENT } from "../config/event";
 import { CONTENT } from "../config/content";
 import ParallaxLayer from "./ParallaxLayer";
 import Reveal from "./Reveal";
-import { ChristmasBell, StarOfBethlehem } from "./ChristmasOrnaments";
+import {
+  ChristmasBell,
+  NorthStarIcon,
+  SnowflakeIcon,
+  StarOfBethlehem,
+} from "./ChristmasOrnaments";
 
 function getTimeRemaining(targetTimestamp) {
   const diff = targetTimestamp - Date.now();
@@ -85,6 +90,22 @@ export default function Countdown() {
           className="hidden sm:block absolute bottom-4 left-6 lg:left-12 text-[#D6B87A] opacity-25"
         >
           <StarOfBethlehem className="w-20 h-20" />
+        </ParallaxLayer>
+
+        <ParallaxLayer
+          targetRef={sectionRef}
+          range={[-18, 18]}
+          className="hidden md:block absolute top-8 left-1/4 text-[#D6B87A] opacity-20"
+        >
+          <SnowflakeIcon className="w-11 h-11" />
+        </ParallaxLayer>
+
+        <ParallaxLayer
+          targetRef={sectionRef}
+          range={[14, -14]}
+          className="hidden md:block absolute bottom-6 right-1/4 text-[#D6B87A] opacity-20"
+        >
+          <NorthStarIcon className="w-9 h-9" />
         </ParallaxLayer>
       </div>
 

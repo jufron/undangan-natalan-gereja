@@ -3,7 +3,13 @@ import { ArrowUp } from "lucide-react";
 import { CONTENT } from "../config/content";
 import ParallaxLayer from "./ParallaxLayer";
 import Reveal from "./Reveal";
-import { PineSprig, StarOfBethlehem } from "./ChristmasOrnaments";
+import {
+  ChurchIcon,
+  PineSprig,
+  PineTreeIcon,
+  SnowflakeIcon,
+  StarOfBethlehem,
+} from "./ChristmasOrnaments";
 
 export default function Footer({ onOpenPanitia }) {
   const footerRef = useRef(null);
@@ -28,12 +34,29 @@ export default function Footer({ onOpenPanitia }) {
         >
           <PineSprig className="w-40 h-40 sm:w-48 sm:h-48" />
         </ParallaxLayer>
+
+        <ParallaxLayer
+          targetRef={footerRef}
+          range={[14, -14]}
+          className="hidden sm:block absolute top-8 right-1/4 text-[#D6B87A] opacity-20"
+        >
+          <SnowflakeIcon className="w-10 h-10" />
+        </ParallaxLayer>
+
+        <ParallaxLayer
+          targetRef={footerRef}
+          range={[-12, 12]}
+          className="hidden md:block absolute -bottom-2 left-8 text-[#D6B87A] opacity-20"
+        >
+          <PineTreeIcon className="w-14 h-14" />
+        </ParallaxLayer>
       </div>
 
       <div className="relative z-10 max-w-5xl mx-auto">
         <Reveal>
           <div className="inline-flex items-center gap-2 text-[#D6B87A] mb-4">
             <StarOfBethlehem className="w-5 h-5 shrink-0" />
+            <ChurchIcon className="w-4 h-4 shrink-0" />
             <span className="text-xs sm:text-sm font-medium tracking-wide text-[#E7CF9B]">
               {CONTENT.churchName}
             </span>

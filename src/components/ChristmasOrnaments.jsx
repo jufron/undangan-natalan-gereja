@@ -206,3 +206,159 @@ export function HangingOrnaments({ className = "w-36 h-48" }) {
     </svg>
   );
 }
+
+export function GiftIcon({ className = "w-6 h-6" }) {
+  return (
+    <svg
+      aria-hidden="true"
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+    >
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M3 9a1 1 0 0 1 1 -1h16a1 1 0 0 1 1 1v2a1 1 0 0 1 -1 1h-16a1 1 0 0 1 -1 -1l0 -2" />
+      <path d="M12 8l0 13" />
+      <path d="M19 12v7a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-7" />
+      <path d="M7.5 8a2.5 2.5 0 0 1 0 -5a4.8 8 0 0 1 4.5 5a4.8 8 0 0 1 4.5 -5a2.5 2.5 0 0 1 0 5" />
+    </svg>
+  );
+}
+
+export function ChurchIcon({ className = "w-6 h-6" }) {
+  return (
+    <svg
+      aria-hidden="true"
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+    >
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M3 21l18 0" />
+      <path d="M10 21v-4a2 2 0 0 1 4 0v4" />
+      <path d="M10 5l4 0" />
+      <path d="M12 3l0 5" />
+      <path d="M6 21v-7m-2 2l8 -8l8 8m-2 -2v7" />
+    </svg>
+  );
+}
+
+export function CrossIcon({ className = "w-6 h-6" }) {
+  return (
+    <svg
+      aria-hidden="true"
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+    >
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M10 21h4v-9h5v-4h-5v-5h-4v5h-5v4h5l0 9" />
+    </svg>
+  );
+}
+
+export function SnowflakeIcon({ className = "w-6 h-6" }) {
+  return (
+    <svg
+      aria-hidden="true"
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+    >
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M10 4l2 1l2 -1" />
+      <path d="M12 2v6.5l3 1.72" />
+      <path d="M17.928 6.268l.134 2.232l1.866 1.232" />
+      <path d="M20.66 7l-5.629 3.25l.01 3.458" />
+      <path d="M19.928 14.268l-1.866 1.232l-.134 2.232" />
+      <path d="M20.66 17l-5.629 -3.25l-2.99 1.738" />
+      <path d="M14 20l-2 -1l-2 1" />
+      <path d="M12 22v-6.5l-3 -1.72" />
+      <path d="M6.072 17.732l-.134 -2.232l-1.866 -1.232" />
+      <path d="M3.34 17l5.629 -3.25l-.01 -3.458" />
+      <path d="M4.072 9.732l1.866 -1.232l.134 -2.232" />
+      <path d="M3.34 7l5.629 3.25l2.99 -1.738" />
+    </svg>
+  );
+}
+
+export function NorthStarIcon({ className = "w-6 h-6" }) {
+  return (
+    <svg
+      aria-hidden="true"
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+    >
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M3 12h18" />
+      <path d="M12 21v-18" />
+      <path d="M7.5 7.5l9 9" />
+      <path d="M7.5 16.5l9 -9" />
+    </svg>
+  );
+}
+
+export function ChristmasTreeIcon({ className = "w-6 h-6" }) {
+  return (
+    <svg
+      aria-hidden="true"
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+    >
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M12 3l4 4l-2 1l4 4l-3 1l4 4h-14l4 -4l-3 -1l4 -4l-2 -1l4 -4" />
+      <path d="M14 17v3a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1v-3" />
+    </svg>
+  );
+}
+
+export function PineTreeIcon({ className = "w-6 h-6" }) {
+  return (
+    <svg
+      aria-hidden="true"
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+    >
+      <path d="m17 14 3 3.3a1 1 0 0 1-.7 1.7H4.7a1 1 0 0 1-.7-1.7L7 14h-.3a1 1 0 0 1-.7-1.7L9 9h-.2A1 1 0 0 1 8 7.3L12 3l4 4.3a1 1 0 0 1-.8 1.7H15l3 3.3a1 1 0 0 1-.7 1.7z" />
+      <path d="M12 22v-3" />
+    </svg>
+  );
+}
+

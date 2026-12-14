@@ -43,7 +43,9 @@ export default function RsvpSummarySection({ session, onSignOut }) {
   const sourceInfo = session?.sumberUndangan || "";
   const submittedText = formatSubmittedAtWita(session?.submittedAt);
   const isVip = session?.kategoriTamu === "vip";
-  const tierValue = isVip ? "VIP" : "Reguler";
+  const isPanitia = session?.kategoriTamu === "panitia";
+  const isNoSeatTier = isVip || isPanitia;
+  const tierValue = isVip ? "VIP" : isPanitia ? "Panitia & Pengisi" : "Reguler";
   const googleEmail = session?.googleEmail || "";
   const restoredFromAccount = Boolean(session?.restoredFromAccount);
   const seatLabels = getTicketSeatLabels(session || {});
@@ -80,6 +82,7 @@ export default function RsvpSummarySection({ session, onSignOut }) {
     address,
     phone,
     isVip,
+    isPanitia,
     companionsSummary,
     registrationCode,
     seatLabels.join("|"),
@@ -291,7 +294,11 @@ export default function RsvpSummarySection({ session, onSignOut }) {
                   <dt className="text-xs text-[#6B5B75]">Tipe Tempat Duduk</dt>
                   <dd
                     className={`font-semibold mt-0.5 ${
-                      isVip ? "text-[#9B793E]" : "text-[#8A00B8]"
+                      isVip
+                        ? "text-[#9B793E]"
+                        : isPanitia
+                        ? "text-[#065F46]"
+                        : "text-[#8A00B8]"
                     }`}
                   >
                     {tierValue}
@@ -353,7 +360,7 @@ export default function RsvpSummarySection({ session, onSignOut }) {
                   </div>
                 )}
 
-                {(!isVip || seatLabels.length > 0) && (
+                {(!isNoSeatTier || seatLabels.length > 0) && (
                   <div className="sm:col-span-2">
                     <dt className="text-xs text-[#6B5B75]">Nomor Kursi</dt>
                     <dd className="font-semibold text-[#0A0010] tabular-nums mt-1">

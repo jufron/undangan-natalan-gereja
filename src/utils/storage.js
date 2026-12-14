@@ -1,4 +1,4 @@
-import { buildRegistrationCode } from "./seats";
+import { buildRegistrationCode, normalizeGuestTier } from "./seats";
 
 const STORAGE_KEY = "natal_bersama_2026_rsvp_session";
 
@@ -35,7 +35,7 @@ export function loadGuestSession() {
       namaPendamping: Array.isArray(parsed.namaPendamping)
         ? parsed.namaPendamping.map((item) => String(item))
         : [],
-      kategoriTamu: parsed.kategoriTamu === "vip" ? "vip" : "reguler",
+      kategoriTamu: normalizeGuestTier(parsed.kategoriTamu),
       kursiIds: Array.isArray(parsed.kursiIds)
         ? parsed.kursiIds.map((item) => String(item))
         : [],
@@ -84,7 +84,7 @@ export function saveGuestSession({
     namaPendamping: Array.isArray(namaPendamping)
       ? namaPendamping.map((item) => String(item).trim()).filter(Boolean)
       : [],
-    kategoriTamu: kategoriTamu === "vip" ? "vip" : "reguler",
+    kategoriTamu: normalizeGuestTier(kategoriTamu),
     kursiIds: Array.isArray(kursiIds)
       ? kursiIds.map((item) => String(item))
       : [],

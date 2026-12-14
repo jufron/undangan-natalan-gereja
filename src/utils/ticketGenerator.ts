@@ -21,7 +21,7 @@ export interface TicketSessionData {
   sumberUndangan?: string;
   jumlahPeserta: number;
   namaPendamping?: string[];
-  kategoriTamu: "vip" | "reguler";
+  kategoriTamu: "vip" | "panitia" | "reguler";
   kursiIds?: string[];
   kursiLabels?: string[];
   submittedAt?: string;
@@ -35,7 +35,9 @@ export function getTicketSeatLabels(session: TicketSessionData): string[] {
     return session.kursiLabels.map((label) =>
       String(label)
         .replace(/\s*\((VIP|Reguler)\)$/i, "")
-        .replace(/·\s*Kursi\s+(\d+)/i, "· No. $1")
+        .replace(/\bDeret\s+([1-4])\b/gi, "Blok $1")
+        .replace(/\s*\((Kiri|Kiri Tengah|Kanan Tengah|Kanan Pojok)\)/gi, "")
+        .replace(/·\s*No\.\s+(\d+)/i, "· Kursi $1")
         .trim()
     );
   }
@@ -253,7 +255,9 @@ export async function renderTicketCardPngDataUrl(
   const code = getTicketRegistrationCode(session);
   const shortUid = getTicketShortUid(session);
   const isVip = session.kategoriTamu === "vip";
-  const tierDisplay = isVip ? "VIP" : "Reguler";
+  const isPanitia = session.kategoriTamu === "panitia";
+  const isNoSeatTier = isVip || isPanitia;
+  const tierDisplay = isVip ? "VIP" : isPanitia ? "Panitia & Pengisi" : "Reguler";
   const guestCount = Number(session.jumlahPeserta) || 1;
   const companionsText = formatCompanionsSummary(session);
   const locationText =
@@ -328,7 +332,7 @@ export async function renderTicketCardPngDataUrl(
       highlight: true,
       lines: [tierDisplay],
     },
-    ...(!isVip || seats.length > 0
+    ...(!isNoSeatTier || seats.length > 0
       ? [
           {
             label: "NOMOR KURSI",
@@ -369,8 +373,8 @@ export async function renderTicketCardPngDataUrl(
   ctx.fillStyle = "#0A0010";
   ctx.fillRect(0, 0, width, headerHeight);
 
-  // Garis aksen emas/ungu tipis di bawah header
-  ctx.fillStyle = isVip ? "#D6B87A" : "#8A00B8";
+  // Garis aksen emas/hijau/ungu tipis di bawah header
+  ctx.fillStyle = isVip ? "#D6B87A" : isPanitia ? "#10B981" : "#8A00B8";
   ctx.fillRect(0, headerHeight - 8, width, 8);
 
   const headerLogoImg = await loadChurchLogoImage();
@@ -400,7 +404,7 @@ export async function renderTicketCardPngDataUrl(
   ctx.fillText(CONTENT.rsvpSummary.ticketHeading, paddingX, 146);
 
   // Tipe & kode registrasi tanpa pengulangan jadwal/lokasi
-  ctx.fillStyle = isVip ? "#D6B87A" : "#E7CF9B";
+  ctx.fillStyle = isVip ? "#D6B87A" : isPanitia ? "#6EE7B7" : "#E7CF9B";
   ctx.font = "700 24px sans-serif";
   ctx.fillText(`TIPE: ${tierDisplay.toUpperCase()}   ·   KODE: ${code}`, paddingX, 202);
 
@@ -451,7 +455,13 @@ export async function renderTicketCardPngDataUrl(
     ctx.fillText(entry.label, paddingX, cursorY);
     cursorY += 34;
 
-    ctx.fillStyle = entry.highlight ? (isVip ? "#9B793E" : "#8A00B8") : "#1A0B22";
+    ctx.fillStyle = entry.highlight
+      ? isVip
+        ? "#9B793E"
+        : isPanitia
+        ? "#065F46"
+        : "#8A00B8"
+      : "#1A0B22";
     ctx.font = entry.highlight ? "700 28px sans-serif" : "600 28px sans-serif";
     for (const line of entry.lines) {
       ctx.fillText(line, paddingX, cursorY);

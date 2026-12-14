@@ -1,6 +1,7 @@
 import { Share2 } from "lucide-react";
 import { CONTENT } from "../config/content";
 import Reveal from "./Reveal";
+import { GiftIcon } from "./ChristmasOrnaments";
 
 export default function ShareSection() {
   const currentUrl =
@@ -18,6 +19,10 @@ export default function ShareSection() {
         <Reveal>
           <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-6">
             <div className="max-w-xl">
+              <div className="inline-flex items-center gap-2.5 text-[#9B793E] mb-2" aria-hidden="true">
+                <GiftIcon className="w-5 h-5 shrink-0" />
+                <span className="w-8 h-[2px] bg-[#8A00B8]" />
+              </div>
               <h2
                 id="share-heading"
                 className="font-serif font-semibold text-3xl sm:text-4xl text-[#0A0010] tracking-tight text-balance"

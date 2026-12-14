@@ -4,7 +4,12 @@ import { EVENT } from "../config/event";
 import { CONTENT } from "../config/content";
 import ParallaxLayer from "./ParallaxLayer";
 import Reveal from "./Reveal";
-import { StarOfBethlehem } from "./ChristmasOrnaments";
+import {
+  ChristmasTreeIcon,
+  ChurchIcon,
+  PineTreeIcon,
+  StarOfBethlehem,
+} from "./ChristmasOrnaments";
 
 export default function EventDetails() {
   const sectionRef = useRef(null);
@@ -37,6 +42,22 @@ export default function EventDetails() {
           className="absolute top-6 right-4 sm:right-12 text-[#9B793E] opacity-30"
         >
           <StarOfBethlehem className="w-20 h-20 sm:w-24 sm:h-24" />
+        </ParallaxLayer>
+
+        <ParallaxLayer
+          targetRef={sectionRef}
+          range={[16, -16]}
+          className="hidden lg:block absolute bottom-12 left-6 text-[#9B793E] opacity-20"
+        >
+          <ChristmasTreeIcon className="w-14 h-14" />
+        </ParallaxLayer>
+
+        <ParallaxLayer
+          targetRef={sectionRef}
+          range={[-14, 14]}
+          className="hidden lg:block absolute top-16 left-1/3 text-[#9B793E] opacity-15"
+        >
+          <PineTreeIcon className="w-12 h-12" />
         </ParallaxLayer>
       </div>
 
@@ -77,8 +98,9 @@ export default function EventDetails() {
             {/* 03. Tempat */}
             <div className="lg:py-8 lg:px-6 flex flex-col justify-between gap-4">
               <div>
-                <p className="text-xs font-semibold tracking-[0.14em] text-[#9B793E] mb-2">
-                  03. {CONTENT.details.cards.locationLabel}
+                <p className="text-xs font-semibold tracking-[0.14em] text-[#9B793E] mb-2 inline-flex items-center gap-1.5">
+                  <span>03. {CONTENT.details.cards.locationLabel}</span>
+                  <ChurchIcon className="w-3.5 h-3.5 shrink-0" />
                 </p>
                 <p className="text-lg sm:text-xl font-semibold text-[#1A0B22] leading-snug">
                   {locationDisplay}

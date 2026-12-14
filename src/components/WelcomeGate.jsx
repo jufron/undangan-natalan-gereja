@@ -10,8 +10,14 @@ import RsvpForm from "./RsvpForm";
 import ParallaxLayer from "./ParallaxLayer";
 import BackToTopButton from "./BackToTopButton";
 import {
+  ChurchIcon,
+  CrossIcon,
+  GiftIcon,
   HangingOrnaments,
+  NorthStarIcon,
   PineSprig,
+  PineTreeIcon,
+  SnowflakeIcon,
   StarOfBethlehem,
 } from "./ChristmasOrnaments";
 
@@ -66,12 +72,15 @@ export default function WelcomeGate({
   );
 }
 
+function getWelcomeTierLabel(kategoriTamu) {
+  if (kategoriTamu === "vip") return CONTENT.welcome.tierVipLabel;
+  if (kategoriTamu === "panitia") return CONTENT.welcome.tierPanitiaLabel;
+  return CONTENT.welcome.tierRegulerLabel;
+}
+
 function WelcomeCover({ kategoriTamu, onOpenForm }) {
   const coverRef = useRef(null);
-  const tierLabel =
-    kategoriTamu === "vip"
-      ? CONTENT.welcome.tierVipLabel
-      : CONTENT.welcome.tierRegulerLabel;
+  const tierLabel = getWelcomeTierLabel(kategoriTamu);
 
   return (
     <div
@@ -109,6 +118,33 @@ function WelcomeCover({ kategoriTamu, onOpenForm }) {
         >
           <PineSprig className="w-40 h-40 sm:w-52 sm:h-52" />
         </ParallaxLayer>
+
+        <ParallaxLayer
+          targetRef={coverRef}
+          offset={["start start", "end start"]}
+          range={[0, 22]}
+          className="hidden sm:block absolute top-24 left-1/3 text-[#D6B87A] opacity-20"
+        >
+          <NorthStarIcon className="w-10 h-10" />
+        </ParallaxLayer>
+
+        <ParallaxLayer
+          targetRef={coverRef}
+          offset={["start start", "end start"]}
+          range={[0, -18]}
+          className="hidden md:block absolute bottom-20 right-10 lg:right-20 text-[#D6B87A] opacity-25"
+        >
+          <SnowflakeIcon className="w-12 h-12" />
+        </ParallaxLayer>
+
+        <ParallaxLayer
+          targetRef={coverRef}
+          offset={["start start", "end start"]}
+          range={[0, -20]}
+          className="hidden lg:block absolute bottom-28 left-12 text-[#D6B87A] opacity-20"
+        >
+          <PineTreeIcon className="w-14 h-14" />
+        </ParallaxLayer>
       </div>
 
       {/* Baris atas: Logo + Nama Gereja di posisi atas */}
@@ -120,7 +156,7 @@ function WelcomeCover({ kategoriTamu, onOpenForm }) {
               {CONTENT.churchName}
             </p>
             <p className="text-[11px] sm:text-xs text-[#E9E6EC]/70">
-              {CONTENT.welcome.label} · {tierLabel}
+              {tierLabel}
             </p>
           </div>
         </div>
@@ -150,8 +186,10 @@ function WelcomeCover({ kategoriTamu, onOpenForm }) {
               {CONTENT.welcome.title}
             </h1>
 
-            <div className="flex items-center gap-2 mt-7" aria-hidden="true">
+            <div className="flex items-center gap-2.5 mt-7" aria-hidden="true">
               <span className="w-12 h-[2px] bg-[#D6B87A]" />
+              <CrossIcon className="w-4 h-4 text-[#D6B87A]" />
+              <GiftIcon className="w-4 h-4 text-[#E7CF9B]/80" />
               <span className="w-6 h-[2px] bg-[#8A00B8]" />
             </div>
           </ParallaxLayer>
@@ -181,7 +219,10 @@ function WelcomeCover({ kategoriTamu, onOpenForm }) {
 
       {/* Garis penutup bawah editorial */}
       <div className="relative z-10 max-w-5xl w-full mx-auto pt-5 border-t border-white/15 flex items-center justify-between text-xs text-[#E9E6EC]/65">
-        <span>{EVENT.timeLabel}</span>
+        <span className="inline-flex items-center gap-1.5">
+          <ChurchIcon className="w-3.5 h-3.5 text-[#D6B87A]" />
+          <span>{EVENT.timeLabel}</span>
+        </span>
         <span>{EVENT.timezoneLabel}</span>
       </div>
     </div>
@@ -202,10 +243,7 @@ function WelcomeFormStep({
   const [signingIn, setSigningIn] = useState(false);
   const [signInError, setSignInError] = useState("");
 
-  const tierLabel =
-    kategoriTamu === "vip"
-      ? CONTENT.welcome.tierVipLabel
-      : CONTENT.welcome.tierRegulerLabel;
+  const tierLabel = getWelcomeTierLabel(kategoriTamu);
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: shouldReduceMotion ? "auto" : "smooth" });
@@ -241,6 +279,8 @@ function WelcomeFormStep({
         {authUser
           ? kategoriTamu === "vip"
             ? CONTENT.welcome.formStepTitleVip
+            : kategoriTamu === "panitia"
+            ? CONTENT.welcome.formStepTitlePanitia
             : CONTENT.welcome.formStepTitle
           : CONTENT.welcome.googleGateTitle}
       </h1>
@@ -248,6 +288,8 @@ function WelcomeFormStep({
         {authUser
           ? kategoriTamu === "vip"
             ? CONTENT.welcome.formStepSubtitleVip
+            : kategoriTamu === "panitia"
+            ? CONTENT.welcome.formStepSubtitlePanitia
             : CONTENT.welcome.formStepSubtitle
           : CONTENT.welcome.googleGateDescription}
       </p>
