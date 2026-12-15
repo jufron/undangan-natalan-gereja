@@ -147,6 +147,113 @@ export function getSeatCellKind(
   return "reguler";
 }
 
+export const INITIAL_OPEN_REGULER_ROWS = 4;
+export const ROW_UNLOCK_STEP = 2;
+
+export function getSectionRegulerRowNumbers(
+  sectionId: SeatSectionId,
+  zone: SeatZoneTier
+): number[] {
+  const section = SECTION_BY_ID[sectionId];
+  if (!section) return [];
+
+  const startRow = zone === "recommended" ? 1 : OVERFLOW_START_ROW;
+  const endRow = zone === "recommended" ? RECOMMENDED_MAX_ROW : TOTAL_ROWS;
+  const rows: number[] = [];
+
+  for (let row = startRow; row <= endRow; row += 1) {
+    let hasReguler = false;
+    for (let col = 1; col <= section.cols; col += 1) {
+      if (getSeatCellKind(sectionId, row, col) === "reguler") {
+        hasReguler = true;
+        break;
+      }
+    }
+    if (hasReguler) {
+      rows.push(row);
+    }
+  }
+
+  return rows;
+}
+
+export interface SectionRowUnlockState {
+  unlockedRows: Set<number>;
+  openRowCount: number;
+  totalRegulerRows: number;
+  openSeatsCount: number;
+  occupiedInOpenCount: number;
+  nextUnlockAtCount: number;
+  hasLockedRows: boolean;
+}
+
+/**
+ * Pembukaan baris bertahap dari depan ke belakang per blok:
+ * - Membuka maksimal 4 baris reguler terdepan terlebih dahulu.
+ * - Setiap keterisian baris yang terbuka mencapai >= 80% (occupied * 5 >= total * 4),
+ *   otomatis membuka 2 baris berikutnya hingga seluruh baris di zona tersebut terbuka.
+ */
+export function getSectionRowUnlockState(
+  sectionId: SeatSectionId,
+  zone: SeatZoneTier,
+  occupiedSeats: ReadonlySet<string> | ReadonlyMap<string, unknown>
+): SectionRowUnlockState {
+  const section = SECTION_BY_ID[sectionId];
+  const rows = getSectionRegulerRowNumbers(sectionId, zone);
+  const totalRegulerRows = rows.length;
+
+  if (!section || totalRegulerRows === 0) {
+    return {
+      unlockedRows: new Set<number>(),
+      openRowCount: 0,
+      totalRegulerRows: 0,
+      openSeatsCount: 0,
+      occupiedInOpenCount: 0,
+      nextUnlockAtCount: 0,
+      hasLockedRows: false,
+    };
+  }
+
+  const countOpenStats = (count: number) => {
+    let openSeatsCount = 0;
+    let occupiedInOpenCount = 0;
+    for (let i = 0; i < count; i += 1) {
+      const row = rows[i];
+      for (let col = 1; col <= section.cols; col += 1) {
+        if (getSeatCellKind(sectionId, row, col) !== "reguler") continue;
+        openSeatsCount += 1;
+        const seatId = formatSeatId(sectionId, row, col);
+        if (occupiedSeats.has(seatId)) {
+          occupiedInOpenCount += 1;
+        }
+      }
+    }
+    return { openSeatsCount, occupiedInOpenCount };
+  };
+
+  let openRowCount = Math.min(INITIAL_OPEN_REGULER_ROWS, totalRegulerRows);
+  let stats = countOpenStats(openRowCount);
+
+  while (
+    openRowCount < totalRegulerRows &&
+    stats.openSeatsCount > 0 &&
+    stats.occupiedInOpenCount * 5 >= stats.openSeatsCount * 4
+  ) {
+    openRowCount = Math.min(totalRegulerRows, openRowCount + ROW_UNLOCK_STEP);
+    stats = countOpenStats(openRowCount);
+  }
+
+  return {
+    unlockedRows: new Set(rows.slice(0, openRowCount)),
+    openRowCount,
+    totalRegulerRows,
+    openSeatsCount: stats.openSeatsCount,
+    occupiedInOpenCount: stats.occupiedInOpenCount,
+    nextUnlockAtCount: Math.ceil((stats.openSeatsCount * 4) / 5),
+    hasLockedRows: openRowCount < totalRegulerRows,
+  };
+}
+
 /**
  * Membaca kategori undangan dari parameter URL (?kategori=vip / ?vip=1 atau ?kategori=panitia).
  * Default selalu "reguler" jika tidak ada parameter khusus.

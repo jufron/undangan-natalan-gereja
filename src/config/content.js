@@ -131,6 +131,8 @@ export const CONTENT = {
       vipZoneOrientation:
         "Blok 2 & Blok 3 (Baris 1–3) merupakan Area VIP (39 kursi) · Blok 4 sisi kanan depan merupakan Area Panitia & Pengisi (56 kursi)",
       regulerBehindOrientation: "Area Reguler tersedia pada kursi berwarna putih.",
+      progressiveRowNotice:
+        "Baris reguler dibuka bertahap dari depan (hingga 4 baris awal per blok, bertambah 2 baris lagi saat keterisian mencapai 80%).",
       selectedEmpty: "Belum ada kursi dipilih.",
       clearSelection: "Ulangi pilihan kursi",
       loadingLabel: "Memuat ketersediaan kursi...",

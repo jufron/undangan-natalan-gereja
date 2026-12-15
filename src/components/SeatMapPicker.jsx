@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Check, Loader2, RefreshCw, X } from "lucide-react";
+import { Check, Loader2, Lock, RefreshCw, X } from "lucide-react";
 import { CONTENT } from "../config/content";
 import {
   formatSeatId,
@@ -7,6 +7,7 @@ import {
   formatShortSeatCode,
   getSeatCellKind,
   getSeatZoneTier,
+  getSectionRowUnlockState,
   OVERFLOW_START_ROW,
   RECOMMENDED_MAX_ROW,
   SEAT_SECTIONS,
@@ -45,6 +46,7 @@ function sectionHasRowCells(section, row) {
 /**
  * Denah interaktif 4 blok (7 - 7 - 6 - 7) tanpa pilar dengan gambar panggung:
  * - Zona utama 300 kursi (Baris 1-12): 39 VIP + 56 Panitia & Pengisi + 205 Reguler.
+ * - Pembukaan baris reguler bertahap dari depan: 4 baris awal per blok, +2 baris setiap 80% terisi.
  * - Baris 13-18 otomatis terbuka saat seluruh kursi Reguler pada area 300 terisi penuh.
  */
 export default function SeatMapPicker({
@@ -62,19 +64,45 @@ export default function SeatMapPicker({
 
   const selectedSet = useMemo(() => new Set(selectedSeatIds), [selectedSeatIds]);
 
-  const { sectionStats, recommendedAvailable, overflowAvailable } = useMemo(() => {
+  const {
+    sectionStats,
+    recommendedAvailable,
+    openRecommendedAvailable,
+    overflowAvailable,
+    openOverflowAvailable,
+  } = useMemo(() => {
     const stats = {};
     let recAvailSum = 0;
+    let openRecAvailSum = 0;
     let overAvailSum = 0;
+    let openOverAvailSum = 0;
 
     for (const section of SEAT_SECTIONS) {
+      const recUnlock = getSectionRowUnlockState(
+        section.id,
+        "recommended",
+        occupiedSeats
+      );
+      const overUnlock = getSectionRowUnlockState(
+        section.id,
+        "overflow",
+        occupiedSeats
+      );
+
       let recAvail = 0;
+      let openRecAvail = 0;
       let recSelected = 0;
       let overAvail = 0;
+      let openOverAvail = 0;
       let overSelected = 0;
 
       for (let row = 1; row <= TOTAL_ROWS; row += 1) {
         const zone = getSeatZoneTier(row);
+        const isRowUnlocked =
+          zone === "recommended"
+            ? recUnlock.unlockedRows.has(row)
+            : overUnlock.unlockedRows.has(row);
+
         for (let col = 1; col <= section.cols; col += 1) {
           if (getSeatCellKind(section.id, row, col) !== "reguler") continue;
           const seatId = formatSeatId(section.id, row, col);
@@ -82,10 +110,16 @@ export default function SeatMapPicker({
           const isSel = selectedSet.has(seatId);
 
           if (zone === "recommended") {
-            if (!isOcc) recAvail += 1;
+            if (!isOcc) {
+              recAvail += 1;
+              if (isRowUnlocked) openRecAvail += 1;
+            }
             if (isSel) recSelected += 1;
           } else {
-            if (!isOcc) overAvail += 1;
+            if (!isOcc) {
+              overAvail += 1;
+              if (isRowUnlocked) openOverAvail += 1;
+            }
             if (isSel) overSelected += 1;
           }
         }
@@ -93,43 +127,73 @@ export default function SeatMapPicker({
 
       stats[section.id] = {
         recommendedAvailable: recAvail,
+        openRecommendedAvailable: openRecAvail,
         recommendedSelected: recSelected,
+        recommendedUnlock: recUnlock,
         overflowAvailable: overAvail,
+        openOverflowAvailable: openOverAvail,
         overflowSelected: overSelected,
+        overflowUnlock: overUnlock,
       };
       recAvailSum += recAvail;
+      openRecAvailSum += openRecAvail;
       overAvailSum += overAvail;
+      openOverAvailSum += openOverAvail;
     }
 
     return {
       sectionStats: stats,
       recommendedAvailable: recAvailSum,
+      openRecommendedAvailable: openRecAvailSum,
       overflowAvailable: overAvailSum,
+      openOverflowAvailable: openOverAvailSum,
     };
   }, [occupiedSeats, selectedSet]);
 
   const isOverflowUnlocked = recommendedAvailable === 0;
   const totalSelectableAvailable = isOverflowUnlocked
+    ? openOverflowAvailable
+    : openRecommendedAvailable;
+  const totalZoneRemaining = isOverflowUnlocked
     ? overflowAvailable
     : recommendedAvailable;
 
-  // Jika kursi rekomendasi kembali tersedia (mis. ada pembatalan/refresh), lepas kursi tambahan
+  // Jika baris tambahan terkunci atau kursi kembali terkunci, lepas pilihan yang tidak valid
   useEffect(() => {
-    if (loadingSeats || isOverflowUnlocked || selectedSeatIds.length === 0) {
+    if (loadingSeats || selectedSeatIds.length === 0) {
       return;
     }
     const filtered = selectedSeatIds.filter((seatId) => {
       const parts = String(seatId).split("-");
+      const code = parts[0];
       const row = Number(parts[1]);
-      return Number.isInteger(row) && row <= RECOMMENDED_MAX_ROW;
+      if (!code || !Number.isInteger(row)) return false;
+      const sectionId = code.toLowerCase();
+      const stat = sectionStats[sectionId];
+      if (!stat) return false;
+      const zone = getSeatZoneTier(row);
+      if (zone === "overflow" && !isOverflowUnlocked) return false;
+      const unlockState =
+        zone === "recommended" ? stat.recommendedUnlock : stat.overflowUnlock;
+      return unlockState.unlockedRows.has(row);
     });
+
     if (filtered.length !== selectedSeatIds.length) {
       onChange(filtered);
     }
-  }, [isOverflowUnlocked, loadingSeats, onChange, selectedSeatIds]);
+  }, [isOverflowUnlocked, loadingSeats, onChange, sectionStats, selectedSeatIds]);
 
   const activeSection =
     SEAT_SECTIONS.find((s) => s.id === activeSectionId) || SEAT_SECTIONS[0];
+
+  function isRegulerRowUnlocked(sectionId, row) {
+    const stat = sectionStats[sectionId];
+    if (!stat) return true;
+    const zone = getSeatZoneTier(row);
+    const unlockState =
+      zone === "recommended" ? stat.recommendedUnlock : stat.overflowUnlock;
+    return unlockState.unlockedRows.has(row);
+  }
 
   function handleSeatClick(seatId) {
     setSelectionHint("");
@@ -195,6 +259,21 @@ export default function SeatMapPicker({
     }
 
     const seatId = formatSeatId(section.id, row, col);
+    const isRowUnlocked = isRegulerRowUnlocked(section.id, row);
+
+    if (!isRowUnlocked) {
+      return (
+        <div
+          key={seatId}
+          title={`${formatSeatLabel(seatId)} — Terkunci sementara (terbuka otomatis saat 80% baris di depannya terisi)`}
+          aria-label={`${formatSeatLabel(seatId)} — Terkunci sementara`}
+          className="h-9 rounded border border-dashed border-[#D8D0E0] bg-[#F5F2F8] text-[#9A8CA8] flex items-center justify-center select-none cursor-not-allowed"
+        >
+          <Lock className="w-3 h-3 shrink-0" aria-hidden="true" />
+        </div>
+      );
+    }
+
     const isOccupied = occupiedSeats.has(seatId);
     const isSelected = selectedSet.has(seatId);
 
@@ -337,29 +416,63 @@ export default function SeatMapPicker({
     ));
   }
 
-  function renderMobileRows(rowList) {
-    return rowList
-      .filter((row) => sectionHasRowCells(activeSection, row))
-      .map((row) => (
-        <div
-          key={`mobile-${activeSection.id}-row-${row}`}
-          className="space-y-1.5 py-2 border-b border-[#E9E6EC]/80 last:border-b-0"
-        >
-          <div className="flex items-center justify-between text-xs">
-            <span className="font-semibold text-[#0A0010] tabular-nums">
-              Baris {row}
-            </span>
-            <span className="text-[11px] text-[#6B5B75]">
-              {activeSection.label} · {activeSection.positionLabel}
-            </span>
+  function renderMobileRows(rowList, zone) {
+    const stat = sectionStats[activeSection.id];
+    const unlockState =
+      zone === "recommended" ? stat.recommendedUnlock : stat.overflowUnlock;
+
+    const visibleRows = rowList.filter((row) => {
+      if (!sectionHasRowCells(activeSection, row)) return false;
+      // Baris VIP/Panitia selalu tampil; baris reguler tampil hanya yang sudah terbuka
+      const firstKind = getSeatCellKind(activeSection.id, row, 1);
+      if (firstKind === "vip" || firstKind === "panitia") {
+        return true;
+      }
+      return unlockState.unlockedRows.has(row);
+    });
+
+    return (
+      <div className="space-y-2.5">
+        {visibleRows.map((row) => (
+          <div
+            key={`mobile-${activeSection.id}-row-${row}`}
+            className="space-y-1.5 py-2 border-b border-[#E9E6EC]/80 last:border-b-0"
+          >
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-semibold text-[#0A0010] tabular-nums">
+                Baris {row}
+              </span>
+              <span className="text-[11px] text-[#6B5B75]">
+                {activeSection.label} · {activeSection.positionLabel}
+              </span>
+            </div>
+            <div className={`grid gap-1.5 ${getSectionGridClass(activeSection.cols)}`}>
+              {Array.from({ length: activeSection.cols }, (_, idx) =>
+                renderMobileCell(activeSection, row, idx + 1)
+              )}
+            </div>
           </div>
-          <div className={`grid gap-1.5 ${getSectionGridClass(activeSection.cols)}`}>
-            {Array.from({ length: activeSection.cols }, (_, idx) =>
-              renderMobileCell(activeSection, row, idx + 1)
-            )}
+        ))}
+
+        {unlockState.hasLockedRows && (
+          <div className="rounded-lg border border-dashed border-[#D8D0E0] bg-[#F5F2F8] px-3.5 py-2.5 flex items-start gap-2.5 text-xs text-[#6B5B75]">
+            <Lock className="w-4 h-4 text-[#8A00B8] shrink-0 mt-0.5" aria-hidden="true" />
+            <p className="leading-relaxed">
+              Baris berikutnya di {activeSection.label} terkunci sementara dan otomatis
+              terbuka 2 baris lagi saat keterisian baris terbuka mencapai{" "}
+              <strong className="text-[#1A0B22] tabular-nums">
+                {unlockState.nextUnlockAtCount}/{unlockState.openSeatsCount}
+              </strong>{" "}
+              kursi (saat ini{" "}
+              <strong className="text-[#8A00B8] tabular-nums">
+                {unlockState.occupiedInOpenCount}
+              </strong>{" "}
+              terisi).
+            </p>
           </div>
-        </div>
-      ));
+        )}
+      </div>
+    );
   }
 
   return (
@@ -429,7 +542,7 @@ export default function SeatMapPicker({
         </div>
 
         <p className="text-xs sm:text-sm text-[#6B5B75] tabular-nums">
-          Kursi Reguler tersedia:{" "}
+          Kursi terbuka saat ini:{" "}
           <strong className="text-[#8A00B8]">{totalSelectableAvailable}</strong>
         </p>
       </div>
@@ -470,6 +583,16 @@ export default function SeatMapPicker({
 
         <div className="inline-flex items-center gap-2">
           <span
+            className="px-2 h-6 rounded border border-dashed border-[#D8D0E0] bg-[#F5F2F8] text-[#9A8CA8] inline-flex items-center justify-center gap-1 text-[11px]"
+            aria-hidden="true"
+          >
+            <Lock className="w-3 h-3" />
+          </span>
+          <span>Terkunci (buka bertahap)</span>
+        </div>
+
+        <div className="inline-flex items-center gap-2">
+          <span
             className="px-2 h-6 rounded border border-[#D97706]/50 bg-[#F59E0B]/20 text-[#92400E] inline-flex items-center justify-center text-[11px] font-semibold"
             aria-hidden="true"
           >
@@ -494,7 +617,7 @@ export default function SeatMapPicker({
           <Loader2 className="w-4 h-4 animate-spin text-[#8A00B8]" aria-hidden="true" />
           <span>{CONTENT.rsvp.seats.loadingLabel}</span>
         </div>
-      ) : isOverflowUnlocked && totalSelectableAvailable === 0 ? (
+      ) : isOverflowUnlocked && totalZoneRemaining === 0 ? (
         <div
           role="alert"
           className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
@@ -587,18 +710,21 @@ export default function SeatMapPicker({
             </svg>
           </div>
 
-          <p className="text-center text-xs text-[#6B5B75]">
-            {CONTENT.rsvp.seats.vipZoneOrientation}
-          </p>
+          <div className="space-y-1 text-center text-xs text-[#6B5B75]">
+            <p>{CONTENT.rsvp.seats.vipZoneOrientation}</p>
+            <p className="text-[#3B0052] font-medium">
+              {CONTENT.rsvp.seats.progressiveRowNotice}
+            </p>
+          </div>
 
-          {!isOverflowUnlocked && recommendedAvailable < targetCount && (
+          {!isOverflowUnlocked && totalSelectableAvailable < targetCount && (
             <div
               role="status"
               className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-xs sm:text-sm text-amber-900"
             >
               Saat ini tersisa{" "}
-              <strong className="tabular-nums">{recommendedAvailable}</strong> kursi
-              tersedia (Anda membutuhkan{" "}
+              <strong className="tabular-nums">{totalSelectableAvailable}</strong> kursi
+              terbuka (Anda membutuhkan{" "}
               <strong className="tabular-nums">{targetCount}</strong> kursi).
             </div>
           )}
@@ -608,7 +734,7 @@ export default function SeatMapPicker({
               role="status"
               className="rounded-lg border border-[#8A00B8]/25 bg-[#FBF8FD] px-4 py-3 text-xs sm:text-sm text-[#3B0052]"
             >
-              Kursi area utama telah terisi penuh. Kursi lanjutan kini telah dibuka dan dapat dipilih.
+              Kursi area utama telah terisi penuh. Kursi lanjutan kini telah dibuka bertahap dari depan dan dapat dipilih.
             </div>
           )}
 
@@ -621,9 +747,9 @@ export default function SeatMapPicker({
               </div>
               {SEAT_SECTIONS.map((section) => {
                 const stat = sectionStats[section.id];
-                const availCount = isOverflowUnlocked
-                  ? stat.overflowAvailable
-                  : stat.recommendedAvailable;
+                const openAvailCount = isOverflowUnlocked
+                  ? stat.openOverflowAvailable
+                  : stat.openRecommendedAvailable;
                 return (
                   <div
                     key={`head-${section.id}`}
@@ -637,7 +763,7 @@ export default function SeatMapPicker({
                     <p className="text-[11px] text-[#6B5B75] tabular-nums">
                       {section.positionLabel} · {section.cols} kol ·{" "}
                       <span className="font-semibold text-[#8A00B8]">
-                        {availCount} sisa
+                        {openAvailCount} terbuka
                       </span>
                     </p>
                   </div>
@@ -656,7 +782,7 @@ export default function SeatMapPicker({
                     Area Lanjutan (Baris {OVERFLOW_START_ROW}–{TOTAL_ROWS})
                   </span>
                   <span className="tabular-nums text-[#8A00B8]">
-                    {overflowAvailable} tersedia
+                    {openOverflowAvailable} terbuka
                   </span>
                 </div>
                 <div className="space-y-1.5">{renderDesktopRows(OVERFLOW_ROWS)}</div>
@@ -671,9 +797,9 @@ export default function SeatMapPicker({
                 const shownSeats = isOverflowUnlocked
                   ? section.recommendedTotalSeats + section.overflowTotalSeats
                   : section.recommendedTotalSeats;
-                const availCount = isOverflowUnlocked
-                  ? stat.overflowAvailable
-                  : stat.recommendedAvailable;
+                const openAvailCount = isOverflowUnlocked
+                  ? stat.openOverflowAvailable
+                  : stat.openRecommendedAvailable;
                 return (
                   <div
                     key={`foot-${section.id}`}
@@ -685,7 +811,7 @@ export default function SeatMapPicker({
                       {shownSeats}
                     </span>{" "}
                     kursi{" "}
-                    <span className="text-[#8A00B8]">({availCount} sisa)</span>
+                    <span className="text-[#8A00B8]">({openAvailCount} terbuka)</span>
                   </div>
                 );
               })}
@@ -698,9 +824,9 @@ export default function SeatMapPicker({
               {SEAT_SECTIONS.map((section) => {
                 const isActive = section.id === activeSection.id;
                 const stat = sectionStats[section.id];
-                const availCount = isOverflowUnlocked
-                  ? stat.overflowAvailable
-                  : stat.recommendedAvailable;
+                const openAvailCount = isOverflowUnlocked
+                  ? stat.openOverflowAvailable
+                  : stat.openRecommendedAvailable;
                 const selCount =
                   stat.recommendedSelected + stat.overflowSelected;
                 return (
@@ -718,7 +844,7 @@ export default function SeatMapPicker({
                       {section.label} · {section.positionLabel}
                     </span>
                     <span className="mt-0.5 text-[11px] font-normal text-[#6B5B75] tabular-nums">
-                      {section.cols} kol · {availCount} sisa
+                      {section.cols} kol · {openAvailCount} terbuka
                       {selCount > 0 ? ` · ${selCount} pilih` : ""}
                     </span>
                   </button>
@@ -734,14 +860,14 @@ export default function SeatMapPicker({
                 </strong>{" "}
                 — {activeSection.cols} kolom (
                 {isOverflowUnlocked
-                  ? sectionStats[activeSection.id].overflowAvailable
-                  : sectionStats[activeSection.id].recommendedAvailable}{" "}
-                kursi tersedia)
+                  ? sectionStats[activeSection.id].openOverflowAvailable
+                  : sectionStats[activeSection.id].openRecommendedAvailable}{" "}
+                kursi terbuka)
               </span>
             </div>
 
             <div className="space-y-2.5">
-              {renderMobileRows(RECOMMENDED_ROWS)}
+              {renderMobileRows(RECOMMENDED_ROWS, "recommended")}
 
               {isOverflowUnlocked && (
                 <div className="pt-3 mt-2 border-t-2 border-dashed border-[#8A00B8]/30 space-y-2.5">
@@ -750,10 +876,10 @@ export default function SeatMapPicker({
                       Area Lanjutan ({OVERFLOW_START_ROW}–{TOTAL_ROWS})
                     </span>
                     <span className="tabular-nums text-[#8A00B8]">
-                      {sectionStats[activeSection.id].overflowAvailable} tersedia
+                      {sectionStats[activeSection.id].openOverflowAvailable} terbuka
                     </span>
                   </div>
-                  {renderMobileRows(OVERFLOW_ROWS)}
+                  {renderMobileRows(OVERFLOW_ROWS, "overflow")}
                 </div>
               )}
             </div>
