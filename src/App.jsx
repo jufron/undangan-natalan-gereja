@@ -262,7 +262,7 @@ export default function App() {
           <main className="flex-1">
             <Greeting />
             <Countdown />
-            <EventDetails />
+            <EventDetails kategoriTamu={session?.kategoriTamu || kategoriTamu} />
             <PhotoGallery />
             <RsvpSummarySection
               session={session}

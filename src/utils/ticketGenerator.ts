@@ -1,6 +1,6 @@
 import QRCode from "qrcode";
 import { CONTENT } from "../config/content";
-import { EVENT } from "../config/event";
+import { EVENT, getDressCodeForTier } from "../config/event";
 import {
   CHURCH_LOGO_SRC,
   FALLBACK_CHURCH_LOGO_SRC,
@@ -9,7 +9,53 @@ import {
   buildRegistrationCode,
   formatSeatLabel,
   getShortUidCode,
+  normalizeGuestTier,
 } from "./seats";
+
+export interface TicketTheme {
+  primary: string;
+  surface: string;
+  border: string;
+  divider: string;
+  accent: string;
+  accentSoft: string;
+  noticeBg: string;
+}
+
+export function getTicketTheme(tier?: string): TicketTheme {
+  const normalized = normalizeGuestTier(tier);
+  if (normalized === "vip") {
+    return {
+      primary: "#8B0D14",
+      surface: "#FDF7F7",
+      border: "#D9B3B5",
+      divider: "#EAD2D4",
+      accent: "#D6B87A",
+      accentSoft: "#F3E1B8",
+      noticeBg: "#F7E9EA",
+    };
+  }
+  if (normalized === "panitia") {
+    return {
+      primary: "#0C2142",
+      surface: "#F5F8FC",
+      border: "#B7C6DA",
+      divider: "#D5DFEC",
+      accent: "#D6B87A",
+      accentSoft: "#F3E1B8",
+      noticeBg: "#E8EFF7",
+    };
+  }
+  return {
+    primary: "#0B3B24",
+    surface: "#F5FAF7",
+    border: "#B5D1C3",
+    divider: "#D3E4DC",
+    accent: "#D6B87A",
+    accentSoft: "#F3E1B8",
+    noticeBg: "#E7F2EC",
+  };
+}
 
 export interface TicketSessionData {
   uid?: string;
@@ -258,6 +304,8 @@ export async function renderTicketCardPngDataUrl(
   const isPanitia = session.kategoriTamu === "panitia";
   const isNoSeatTier = isVip || isPanitia;
   const tierDisplay = isVip ? "VIP" : isPanitia ? "Panitia & Pengisi" : "Reguler";
+  const theme = getTicketTheme(session.kategoriTamu);
+  const dressCodeDisplay = getDressCodeForTier(session.kategoriTamu);
   const guestCount = Number(session.jumlahPeserta) || 1;
   const companionsText = formatCompanionsSummary(session);
   const locationText =
@@ -282,6 +330,10 @@ export async function renderTicketCardPngDataUrl(
     {
       label: "LOKASI",
       lines: wrapCanvasText(tempCtx, locationText, contentWidth),
+    },
+    {
+      label: "DRESS CODE",
+      lines: wrapCanvasText(tempCtx, dressCodeDisplay, contentWidth),
     },
     {
       label: "NAMA LENGKAP",
@@ -355,26 +407,33 @@ export async function renderTicketCardPngDataUrl(
   }
 
   const headerHeight = 250;
+  const footerStripHeight = 20;
   const qrSectionHeight = 52 + 448 + 38 + 44 + 42 + 30 + 42;
   const noticeHeight = 180;
   const totalHeight =
-    headerHeight + qrSectionHeight + detailsHeight + 16 + noticeHeight + 64;
+    headerHeight +
+    qrSectionHeight +
+    detailsHeight +
+    16 +
+    noticeHeight +
+    56 +
+    footerStripHeight;
 
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = totalHeight;
   const ctx = canvas.getContext("2d")!;
 
-  // Latar belakang putih bersih
-  ctx.fillStyle = "#FFFFFF";
+  // Latar belakang lembut selaras warna tipe e-ticket
+  ctx.fillStyle = theme.surface;
   ctx.fillRect(0, 0, width, totalHeight);
 
-  // Header editorial gelap dengan logo gereja di pojok kanan atas
-  ctx.fillStyle = "#0A0010";
+  // Header editorial berwarna berdasarkan tipe undangan dengan logo gereja di pojok kanan atas
+  ctx.fillStyle = theme.primary;
   ctx.fillRect(0, 0, width, headerHeight);
 
-  // Garis aksen emas/hijau/ungu tipis di bawah header
-  ctx.fillStyle = isVip ? "#D6B87A" : isPanitia ? "#10B981" : "#8A00B8";
+  // Garis aksen emas tipis di bawah header
+  ctx.fillStyle = theme.accent;
   ctx.fillRect(0, headerHeight - 8, width, 8);
 
   const headerLogoImg = await loadChurchLogoImage();
@@ -395,7 +454,7 @@ export async function renderTicketCardPngDataUrl(
     ctx.drawImage(headerLogoImg, drawX, drawY, drawW, drawH);
   }
 
-  ctx.fillStyle = "#E7CF9B";
+  ctx.fillStyle = theme.accentSoft;
   ctx.font = "600 24px sans-serif";
   ctx.fillText(CONTENT.churchName.toUpperCase(), paddingX, 80);
 
@@ -404,16 +463,20 @@ export async function renderTicketCardPngDataUrl(
   ctx.fillText(CONTENT.rsvpSummary.ticketHeading, paddingX, 146);
 
   // Tipe & kode registrasi tanpa pengulangan jadwal/lokasi
-  ctx.fillStyle = isVip ? "#D6B87A" : isPanitia ? "#6EE7B7" : "#E7CF9B";
+  ctx.fillStyle = theme.accentSoft;
   ctx.font = "700 24px sans-serif";
   ctx.fillText(`TIPE: ${tierDisplay.toUpperCase()}   ·   KODE: ${code}`, paddingX, 202);
 
-  // Blok QR Code berlogo tengah
+  // Blok QR Code berlogo tengah di atas bidang putih kontras tinggi
   let cursorY = headerHeight + 52;
   const qrBoxSize = 400;
   const qrBoxX = (width - qrBoxSize) / 2;
 
-  ctx.strokeStyle = "#E9E6EC";
+  ctx.fillStyle = "#FFFFFF";
+  drawRoundedRect(ctx, qrBoxX - 24, cursorY, qrBoxSize + 48, qrBoxSize + 48, 20);
+  ctx.fill();
+
+  ctx.strokeStyle = theme.border;
   ctx.lineWidth = 3;
   drawRoundedRect(ctx, qrBoxX - 24, cursorY, qrBoxSize + 48, qrBoxSize + 48, 20);
   ctx.stroke();
@@ -428,7 +491,7 @@ export async function renderTicketCardPngDataUrl(
   ctx.fillText("KODE MANUAL (UID)", width / 2, cursorY);
 
   cursorY += 44;
-  ctx.fillStyle = "#0A0010";
+  ctx.fillStyle = theme.primary;
   ctx.font = "700 38px monospace";
   ctx.fillText(shortUid.split("").join(" "), width / 2, cursorY);
 
@@ -444,7 +507,7 @@ export async function renderTicketCardPngDataUrl(
 
   // Garis pemisah tipis sebelum rincian
   cursorY += 30;
-  ctx.fillStyle = "#E9E6EC";
+  ctx.fillStyle = theme.divider;
   ctx.fillRect(paddingX, cursorY, contentWidth, 2);
   cursorY += 42;
 
@@ -455,13 +518,7 @@ export async function renderTicketCardPngDataUrl(
     ctx.fillText(entry.label, paddingX, cursorY);
     cursorY += 34;
 
-    ctx.fillStyle = entry.highlight
-      ? isVip
-        ? "#9B793E"
-        : isPanitia
-        ? "#065F46"
-        : "#8A00B8"
-      : "#1A0B22";
+    ctx.fillStyle = entry.highlight ? theme.primary : "#1A0B22";
     ctx.font = entry.highlight ? "700 28px sans-serif" : "600 28px sans-serif";
     for (const line of entry.lines) {
       ctx.fillText(line, paddingX, cursorY);
@@ -473,16 +530,16 @@ export async function renderTicketCardPngDataUrl(
 
   // Kotak pengingat wajib membawa undangan saat registrasi
   cursorY += 4;
-  ctx.fillStyle = "#FBF8FD";
+  ctx.fillStyle = theme.noticeBg;
   drawRoundedRect(ctx, paddingX, cursorY, contentWidth, noticeHeight, 16);
   ctx.fill();
 
-  ctx.strokeStyle = "#D5CEDB";
+  ctx.strokeStyle = theme.border;
   ctx.lineWidth = 2;
   drawRoundedRect(ctx, paddingX, cursorY, contentWidth, noticeHeight, 16);
   ctx.stroke();
 
-  ctx.fillStyle = "#3B0052";
+  ctx.fillStyle = theme.primary;
   ctx.font = "700 24px sans-serif";
   ctx.fillText(
     CONTENT.rsvpSummary.registrationNoticeTitle.toUpperCase(),
@@ -502,6 +559,10 @@ export async function renderTicketCardPngDataUrl(
     ctx.fillText(line, paddingX + 32, noticeY);
     noticeY += 33;
   }
+
+  // Garis penutup bawah berwarna sesuai tipe undangan
+  ctx.fillStyle = theme.primary;
+  ctx.fillRect(0, totalHeight - footerStripHeight, width, footerStripHeight);
 
   return canvas.toDataURL("image/png");
 }

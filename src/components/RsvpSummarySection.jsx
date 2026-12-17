@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { CheckCircle2, Download, Loader2, LogOut, Smartphone } from "lucide-react";
 import { CONTENT } from "../config/content";
-import { EVENT } from "../config/event";
+import { EVENT, getDressCodeForTier } from "../config/event";
 import {
   buildSafeTicketFilename,
   formatCompanionsSummary,
@@ -14,6 +14,45 @@ import {
 } from "../utils/ticketGenerator";
 import LogoMark from "./LogoMark";
 import Reveal from "./Reveal";
+
+const TICKET_THEME_CLASSES = {
+  vip: {
+    card: "border-[#8B0D14]/35 bg-[#FDF7F7]",
+    header: "bg-[#8B0D14] border-b-4 border-[#D6B87A]",
+    uidText: "text-[#8B0D14]",
+    divider: "border-[#8B0D14]/15",
+    tierText: "text-[#8B0D14]",
+    seatText: "text-[#8B0D14]",
+    qrFrame: "border border-[#8B0D14]/20 bg-white",
+    noticeText: "text-[#8B0D14]",
+    button: "bg-[#8B0D14] hover:bg-[#6F0A10] focus-visible:outline-[#8B0D14]",
+    footerStrip: "bg-[#8B0D14]",
+  },
+  panitia: {
+    card: "border-[#0C2142]/35 bg-[#F5F8FC]",
+    header: "bg-[#0C2142] border-b-4 border-[#D6B87A]",
+    uidText: "text-[#0C2142]",
+    divider: "border-[#0C2142]/15",
+    tierText: "text-[#0C2142]",
+    seatText: "text-[#0C2142]",
+    qrFrame: "border border-[#0C2142]/20 bg-white",
+    noticeText: "text-[#0C2142]",
+    button: "bg-[#0C2142] hover:bg-[#081730] focus-visible:outline-[#0C2142]",
+    footerStrip: "bg-[#0C2142]",
+  },
+  reguler: {
+    card: "border-[#0B3B24]/35 bg-[#F5FAF7]",
+    header: "bg-[#0B3B24] border-b-4 border-[#D6B87A]",
+    uidText: "text-[#0B3B24]",
+    divider: "border-[#0B3B24]/15",
+    tierText: "text-[#0B3B24]",
+    seatText: "text-[#0B3B24]",
+    qrFrame: "border border-[#0B3B24]/20 bg-white",
+    noticeText: "text-[#0B3B24]",
+    button: "bg-[#0B3B24] hover:bg-[#082C1B] focus-visible:outline-[#0B3B24]",
+    footerStrip: "bg-[#0B3B24]",
+  },
+};
 
 function formatSubmittedAtWita(isoString) {
   if (!isoString) return "";
@@ -45,7 +84,10 @@ export default function RsvpSummarySection({ session, onSignOut }) {
   const isVip = session?.kategoriTamu === "vip";
   const isPanitia = session?.kategoriTamu === "panitia";
   const isNoSeatTier = isVip || isPanitia;
+  const tierKey = isVip ? "vip" : isPanitia ? "panitia" : "reguler";
+  const ticketTheme = TICKET_THEME_CLASSES[tierKey];
   const tierValue = isVip ? "VIP" : isPanitia ? "Panitia & Pengisi" : "Reguler";
+  const dressCodeDisplay = getDressCodeForTier(session?.kategoriTamu);
   const googleEmail = session?.googleEmail || "";
   const restoredFromAccount = Boolean(session?.restoredFromAccount);
   const seatLabels = getTicketSeatLabels(session || {});
@@ -194,18 +236,20 @@ export default function RsvpSummarySection({ session, onSignOut }) {
         </div>
 
         {/* Kartu Undangan Digital & QR Code berlogo gereja di pojok kanan atas & tengah QR */}
-        <div className="rounded-xl border border-[#D5CEDB] bg-[#FBF8FD] overflow-hidden">
-          <div className="bg-[#0A0010] text-white px-5 sm:px-8 py-5 border-b-4 border-[#D6B87A] flex items-start justify-between gap-4">
+        <div className={`rounded-xl border overflow-hidden ${ticketTheme.card}`}>
+          <div
+            className={`text-white px-5 sm:px-8 py-5 flex items-start justify-between gap-4 ${ticketTheme.header}`}
+          >
             <div className="min-w-0 space-y-1">
-              <p className="text-xs font-semibold tracking-[0.14em] text-[#E7CF9B]">
+              <p className="text-xs font-semibold tracking-[0.14em] text-[#F3E1B8]">
                 {CONTENT.churchName}
               </p>
               <h3 className="font-serif text-2xl sm:text-3xl font-semibold text-white">
                 {CONTENT.rsvpSummary.ticketHeading}
               </h3>
-              <p className="text-xs sm:text-sm text-[#E9E6EC]/80 tabular-nums pt-0.5">
-                {CONTENT.rsvpSummary.ticketCodeLabel}:{" "}
-                <span className="font-semibold text-[#E7CF9B]">
+              <p className="text-xs sm:text-sm text-white/85 tabular-nums pt-0.5">
+                {tierValue} · {CONTENT.rsvpSummary.ticketCodeLabel}:{" "}
+                <span className="font-semibold text-[#F3E1B8]">
                   {registrationCode}
                 </span>
               </p>
@@ -217,7 +261,9 @@ export default function RsvpSummarySection({ session, onSignOut }) {
           <div className="p-5 sm:p-8 grid grid-cols-1 md:grid-cols-12 gap-8 items-center">
             {/* Kolom kiri: QR Code dengan logo gereja di tengah */}
             <div className="md:col-span-5 flex flex-col items-center text-center space-y-3">
-              <div className="p-3.5 rounded-lg bg-white inline-flex items-center justify-center">
+              <div
+                className={`p-3.5 rounded-lg inline-flex items-center justify-center ${ticketTheme.qrFrame}`}
+              >
                 {qrDataUrl ? (
                   <img
                     src={qrDataUrl}
@@ -235,7 +281,9 @@ export default function RsvpSummarySection({ session, onSignOut }) {
                 <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#6B5B75]">
                   Kode Manual (UID)
                 </p>
-                <p className="font-mono text-2xl sm:text-[26px] font-bold tracking-[0.22em] text-[#0A0010] tabular-nums select-all">
+                <p
+                  className={`font-mono text-2xl sm:text-[26px] font-bold tracking-[0.22em] tabular-nums select-all ${ticketTheme.uidText}`}
+                >
                   {shortUid}
                 </p>
               </div>
@@ -247,7 +295,9 @@ export default function RsvpSummarySection({ session, onSignOut }) {
 
             {/* Kolom kanan: Rincian lengkap e-ticket + tombol unduh */}
             <div className="md:col-span-7 space-y-5">
-              <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4 text-sm border-b border-[#E9E6EC] pb-5">
+              <dl
+                className={`grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4 text-sm border-b pb-5 ${ticketTheme.divider}`}
+              >
                 <div className="sm:col-span-2">
                   <dt className="text-xs text-[#6B5B75]">Acara</dt>
                   <dd className="font-semibold text-[#0A0010] mt-0.5">
@@ -281,7 +331,7 @@ export default function RsvpSummarySection({ session, onSignOut }) {
                     {CONTENT.details.cards.dressCodeLabel}
                   </dt>
                   <dd className="font-medium text-[#1A0B22] mt-0.5">
-                    {EVENT.dressCode}
+                    {dressCodeDisplay}
                   </dd>
                 </div>
 
@@ -292,15 +342,7 @@ export default function RsvpSummarySection({ session, onSignOut }) {
 
                 <div>
                   <dt className="text-xs text-[#6B5B75]">Tipe Tempat Duduk</dt>
-                  <dd
-                    className={`font-semibold mt-0.5 ${
-                      isVip
-                        ? "text-[#9B793E]"
-                        : isPanitia
-                        ? "text-[#065F46]"
-                        : "text-[#8A00B8]"
-                    }`}
-                  >
+                  <dd className={`font-semibold mt-0.5 ${ticketTheme.tierText}`}>
                     {tierValue}
                   </dd>
                 </div>
@@ -363,7 +405,9 @@ export default function RsvpSummarySection({ session, onSignOut }) {
                 {(!isNoSeatTier || seatLabels.length > 0) && (
                   <div className="sm:col-span-2">
                     <dt className="text-xs text-[#6B5B75]">Nomor Kursi</dt>
-                    <dd className="font-semibold text-[#0A0010] tabular-nums mt-1">
+                    <dd
+                      className={`font-semibold tabular-nums mt-1 ${ticketTheme.seatText}`}
+                    >
                       {seatLabels.length === 0 ? (
                         "-"
                       ) : seatLabels.length === 1 ? (
@@ -382,7 +426,9 @@ export default function RsvpSummarySection({ session, onSignOut }) {
                 )}
               </dl>
 
-              <p className="text-xs sm:text-sm font-medium text-[#3B0052] leading-relaxed">
+              <p
+                className={`text-xs sm:text-sm font-medium leading-relaxed ${ticketTheme.noticeText}`}
+              >
                 {CONTENT.rsvpSummary.registrationNoticeBody}
               </p>
 
@@ -391,7 +437,7 @@ export default function RsvpSummarySection({ session, onSignOut }) {
                   type="button"
                   onClick={handleDownloadTicketCard}
                   disabled={Boolean(downloadingType)}
-                  className="min-h-[48px] px-6 py-3 rounded-lg bg-[#8A00B8] hover:bg-[#6E0094] text-white font-semibold text-sm inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap shrink-0 disabled:opacity-65 cursor-pointer"
+                  className={`min-h-[48px] px-6 py-3 rounded-lg text-white font-semibold text-sm inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap shrink-0 disabled:opacity-65 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 ${ticketTheme.button}`}
                 >
                   {downloadingType === "card" ? (
                     <Loader2 className="w-4 h-4 animate-spin shrink-0" aria-hidden="true" />
@@ -407,12 +453,17 @@ export default function RsvpSummarySection({ session, onSignOut }) {
               </div>
 
               {downloadNotice && (
-                <p className="text-xs sm:text-sm font-medium text-[#3B0052]" role="status">
+                <p
+                  className={`text-xs sm:text-sm font-medium ${ticketTheme.noticeText}`}
+                  role="status"
+                >
                   {downloadNotice}
                 </p>
               )}
             </div>
           </div>
+
+          <div className={`h-2.5 w-full ${ticketTheme.footerStrip}`} aria-hidden="true" />
         </div>
       </div>
     </section>

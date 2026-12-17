@@ -1,6 +1,6 @@
 import { useRef } from "react";
 import { ExternalLink, MapPin, Navigation } from "lucide-react";
-import { EVENT } from "../config/event";
+import { EVENT, getDressCodeForTier } from "../config/event";
 import { CONTENT } from "../config/content";
 import ParallaxLayer from "./ParallaxLayer";
 import Reveal from "./Reveal";
@@ -11,8 +11,14 @@ import {
   StarOfBethlehem,
 } from "./ChristmasOrnaments";
 
-export default function EventDetails() {
+export default function EventDetails({ kategoriTamu = "reguler" }) {
   const sectionRef = useRef(null);
+  const isPanitia = String(kategoriTamu || "").trim().toLowerCase() === "panitia";
+  const dressCodeDisplay = getDressCodeForTier(kategoriTamu);
+  const detailsNote = CONTENT.details.note.replace(
+    "{dressCode}",
+    dressCodeDisplay
+  );
   const hasLocationName = Boolean(EVENT.locationName && EVENT.locationName.trim());
   const hasAddress = Boolean(EVENT.address && EVENT.address.trim());
   const hasMapsEmbed = Boolean(EVENT.mapsEmbedUrl && EVENT.mapsEmbedUrl.trim());
@@ -119,8 +125,13 @@ export default function EventDetails() {
                 04. {CONTENT.details.cards.dressCodeLabel}
               </p>
               <p className="text-lg sm:text-xl font-semibold text-[#1A0B22] leading-snug">
-                {EVENT.dressCode}
+                {dressCodeDisplay}
               </p>
+              {isPanitia && (
+                <p className="mt-1.5 text-sm text-[#6B5B75] leading-relaxed">
+                  Khusus Panitia
+                </p>
+              )}
             </div>
           </div>
         </Reveal>
@@ -193,7 +204,7 @@ export default function EventDetails() {
 
         <Reveal delay={0.1}>
           <p className="mt-8 max-w-2xl text-sm sm:text-base text-[#6B5B75] leading-relaxed">
-            {CONTENT.details.note}
+            {detailsNote}
           </p>
         </Reveal>
       </div>

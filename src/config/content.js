@@ -79,9 +79,10 @@ export const CONTENT = {
       locationFallback: "Segera diumumkan",
       mapsButton: "Buka di Google Maps",
       directionsButton: "Mulai Mengemudi",
-      mapEmbedTitle: "Peta lokasi SMTK Bali Star Academy di Google Maps",
+      mapEmbedTitle:
+        "Peta lokasi H-Culture Building (Every Nation Denpasar) di Google Maps",
     },
-    note: "Acara berlokasi di SMTK Bali Star Academy, Denpasar. Tamu cukup membawa diri dan hati yang bersukacita serta menunjukkan Undangan Digital saat registrasi. Dress code: Bebas rapi.",
+    note: "Acara berlokasi di H-Culture Building (Every Nation Denpasar), Denpasar. Tamu cukup membawa diri dan hati yang bersukacita serta menunjukkan Undangan Digital saat registrasi. Dress code: {dressCode}.",
   },
   rsvp: {
     title: "Konfirmasi Kehadiran",
@@ -258,7 +259,7 @@ export const CONTENT = {
       "Bagikan undangan ini kepada orang-orang terkasih agar kita dapat merayakan Natal bersama.",
     whatsappButton: "Bagikan via WhatsApp",
     whatsappText:
-      "Shalom, kami mengundang Anda untuk hadir di Ibadah Perayaan Natal Bersama pada Selasa, 29 Desember 2026, pukul 18.00 WITA di SMTK Bali Star Academy, Denpasar. Buka undangan dan konfirmasi kehadiran di sini:",
+      "Shalom, kami mengundang Anda untuk hadir di Ibadah Perayaan Natal Bersama pada Selasa, 29 Desember 2026, pukul 18.00 WITA di H-Culture Building (Every Nation Denpasar), Denpasar. Buka undangan dan konfirmasi kehadiran di sini:",
   },
   footer: {
     closing: "Selamat menyambut Natal. Tuhan Yesus memberkati kita semua.",
