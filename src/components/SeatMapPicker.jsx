@@ -1,10 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
-import { Check, Loader2, Lock, RefreshCw, X } from "lucide-react";
+import { ArrowLeftRight, Check, Loader2, Lock, RefreshCw, X } from "lucide-react";
 import { CONTENT } from "../config/content";
 import {
   formatSeatId,
   formatSeatLabel,
-  formatShortSeatCode,
   getSeatCellKind,
   getSeatZoneTier,
   getSectionRowUnlockState,
@@ -34,15 +33,6 @@ function getSectionGridClass(cols) {
   return cols === 7 ? "grid-cols-7" : "grid-cols-6";
 }
 
-function sectionHasRowCells(section, row) {
-  for (let col = 1; col <= section.cols; col += 1) {
-    if (getSeatCellKind(section.id, row, col) !== "empty") {
-      return true;
-    }
-  }
-  return false;
-}
-
 /**
  * Denah interaktif 4 blok (7 - 7 - 6 - 7) tanpa pilar dengan gambar panggung:
  * - Zona utama 300 kursi (Baris 1-12): 39 VIP + 56 Panitia & Pengisi + 205 Reguler.
@@ -59,7 +49,6 @@ export default function SeatMapPicker({
   onRefreshSeats = null,
   error,
 }) {
-  const [activeSectionId, setActiveSectionId] = useState("d1");
   const [selectionHint, setSelectionHint] = useState("");
 
   const selectedSet = useMemo(() => new Set(selectedSeatIds), [selectedSeatIds]);
@@ -183,9 +172,6 @@ export default function SeatMapPicker({
     }
   }, [isOverflowUnlocked, loadingSeats, onChange, sectionStats, selectedSeatIds]);
 
-  const activeSection =
-    SEAT_SECTIONS.find((s) => s.id === activeSectionId) || SEAT_SECTIONS[0];
-
   function isRegulerRowUnlocked(sectionId, row) {
     const stat = sectionStats[sectionId];
     if (!stat) return true;
@@ -219,7 +205,7 @@ export default function SeatMapPicker({
     onChange([...selectedSeatIds, seatId]);
   }
 
-  function renderDesktopCell(section, row, col) {
+  function renderSeatCell(section, row, col) {
     const kind = getSeatCellKind(section.id, row, col);
 
     if (kind === "empty") {
@@ -227,7 +213,7 @@ export default function SeatMapPicker({
         <div
           key={`${section.id}-${row}-${col}-empty`}
           aria-hidden="true"
-          className="h-9"
+          className="h-10 lg:h-9"
         />
       );
     }
@@ -238,7 +224,7 @@ export default function SeatMapPicker({
           key={`${section.id}-${row}-${col}-vip`}
           title={`${section.label} (${section.positionLabel}) · Baris ${row} · Kursi ${col} — Khusus VIP`}
           aria-label={`${section.label} Baris ${row} Kursi ${col} — Area VIP`}
-          className="h-9 rounded border border-[#D97706]/50 bg-[#F59E0B]/20 text-[#92400E] flex items-center justify-center text-[10px] font-semibold select-none cursor-not-allowed"
+          className="h-10 lg:h-9 rounded border border-[#D97706]/50 bg-[#F59E0B]/20 text-[#92400E] flex items-center justify-center text-[10px] font-semibold select-none cursor-not-allowed"
         >
           VIP
         </div>
@@ -251,7 +237,7 @@ export default function SeatMapPicker({
           key={`${section.id}-${row}-${col}-panitia`}
           title={`${section.label} (${section.positionLabel}) · Baris ${row} · Kursi ${col} — Khusus Panitia & Pengisi`}
           aria-label={`${section.label} Baris ${row} Kursi ${col} — Area Panitia & Pengisi`}
-          className="h-9 rounded border border-[#059669]/45 bg-[#10B981]/20 text-[#065F46] flex items-center justify-center text-[10px] font-semibold select-none cursor-not-allowed"
+          className="h-10 lg:h-9 rounded border border-[#059669]/45 bg-[#10B981]/20 text-[#065F46] flex items-center justify-center text-[10px] font-semibold select-none cursor-not-allowed"
         >
           P
         </div>
@@ -267,7 +253,7 @@ export default function SeatMapPicker({
           key={seatId}
           title={`${formatSeatLabel(seatId)} — Terkunci sementara (terbuka otomatis saat 80% baris di depannya terisi)`}
           aria-label={`${formatSeatLabel(seatId)} — Terkunci sementara`}
-          className="h-9 rounded border border-dashed border-[#D8D0E0] bg-[#F5F2F8] text-[#9A8CA8] flex items-center justify-center select-none cursor-not-allowed"
+          className="h-10 lg:h-9 rounded border border-dashed border-[#D8D0E0] bg-[#F5F2F8] text-[#9A8CA8] flex items-center justify-center select-none cursor-not-allowed"
         >
           <Lock className="w-3 h-3 shrink-0" aria-hidden="true" />
         </div>
@@ -300,7 +286,7 @@ export default function SeatMapPicker({
         aria-label={`${formatSeatLabel(seatId)} — ${
           isOccupied ? "Sudah terisi" : isSelected ? "Dipilih" : "Tersedia"
         }`}
-        className={`h-9 rounded text-[11px] font-semibold tabular-nums flex items-center justify-center transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#8A00B8] ${stateClass}`}
+        className={`h-10 lg:h-9 rounded text-[11px] font-semibold tabular-nums flex items-center justify-center transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#8A00B8] ${stateClass}`}
       >
         {isOccupied ? (
           <X className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -313,166 +299,26 @@ export default function SeatMapPicker({
     );
   }
 
-  function renderMobileCell(section, row, col) {
-    const kind = getSeatCellKind(section.id, row, col);
-
-    if (kind === "empty") {
-      return (
-        <div
-          key={`m-${section.id}-${row}-${col}-empty`}
-          aria-hidden="true"
-          className="min-h-[44px]"
-        />
-      );
-    }
-
-    if (kind === "vip") {
-      return (
-        <div
-          key={`m-${section.id}-${row}-${col}-vip`}
-          aria-label={`${section.label} Baris ${row} Kursi ${col} — Area VIP`}
-          className="min-h-[44px] rounded-md border border-[#D97706]/50 bg-[#F59E0B]/20 text-[#92400E] flex items-center justify-center text-[10px] font-semibold select-none cursor-not-allowed"
-        >
-          VIP
-        </div>
-      );
-    }
-
-    if (kind === "panitia") {
-      return (
-        <div
-          key={`m-${section.id}-${row}-${col}-panitia`}
-          aria-label={`${section.label} Baris ${row} Kursi ${col} — Area Panitia & Pengisi`}
-          className="min-h-[44px] rounded-md border border-[#059669]/45 bg-[#10B981]/20 text-[#065F46] flex items-center justify-center text-[10px] font-semibold select-none cursor-not-allowed"
-        >
-          Panitia
-        </div>
-      );
-    }
-
-    const seatId = formatSeatId(section.id, row, col);
-    const shortCode = formatShortSeatCode(seatId);
-    const isOccupied = occupiedSeats.has(seatId);
-    const isSelected = selectedSet.has(seatId);
-
-    let stateClass =
-      "border border-[#C8BDD3] bg-white text-[#1A0B22] hover:border-[#8A00B8] hover:bg-[#8A00B8]/8 cursor-pointer";
-    if (isOccupied) {
-      stateClass =
-        "border border-[#E9E6EC] bg-[#E9E6EC] text-[#6B5B75]/75 cursor-not-allowed";
-    } else if (isSelected) {
-      stateClass =
-        "border-2 border-[#3B0052] bg-[#8A00B8] text-white font-semibold cursor-pointer shadow-xs";
-    }
-
-    return (
-      <button
-        key={`m-${seatId}`}
-        type="button"
-        disabled={isOccupied}
-        onClick={() => handleSeatClick(seatId)}
-        aria-pressed={isSelected}
-        aria-label={`${formatSeatLabel(seatId)} — ${
-          isOccupied ? "Sudah terisi" : isSelected ? "Dipilih" : "Tersedia"
-        }`}
-        className={`min-h-[44px] px-1 py-1 rounded-md text-[11px] font-semibold tabular-nums flex flex-col items-center justify-center gap-0.5 transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#8A00B8] ${stateClass}`}
-      >
-        {isOccupied ? (
-          <>
-            <X className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            <span className="text-[9px] font-normal">Terisi</span>
-          </>
-        ) : isSelected ? (
-          <>
-            <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            <span>{shortCode}</span>
-          </>
-        ) : (
-          <span>{shortCode}</span>
-        )}
-      </button>
-    );
-  }
-
-  function renderDesktopRows(rowList) {
+  function renderMapRows(rowList) {
     return rowList.map((row) => (
-      <div key={`desktop-row-${row}`} className="flex items-center gap-4">
-        <div className="w-8 shrink-0 text-right text-xs font-semibold text-[#6B5B75] tabular-nums">
+      <div key={`map-row-${row}`} className="flex items-center gap-3 lg:gap-4">
+        <div className="sticky left-0 z-10 bg-[#FBF8FD] w-8 pr-1.5 shrink-0 text-right text-xs font-semibold text-[#6B5B75] tabular-nums">
           {row}
         </div>
         {SEAT_SECTIONS.map((section) => (
           <div
-            key={`desktop-${section.id}-${row}`}
+            key={`map-${section.id}-${row}`}
             className={`${getSectionFlexClass(section.cols)} grid ${getSectionGridClass(
               section.cols
             )} gap-1`}
           >
             {Array.from({ length: section.cols }, (_, idx) =>
-              renderDesktopCell(section, row, idx + 1)
+              renderSeatCell(section, row, idx + 1)
             )}
           </div>
         ))}
       </div>
     ));
-  }
-
-  function renderMobileRows(rowList, zone) {
-    const stat = sectionStats[activeSection.id];
-    const unlockState =
-      zone === "recommended" ? stat.recommendedUnlock : stat.overflowUnlock;
-
-    const visibleRows = rowList.filter((row) => {
-      if (!sectionHasRowCells(activeSection, row)) return false;
-      // Baris VIP/Panitia selalu tampil; baris reguler tampil hanya yang sudah terbuka
-      const firstKind = getSeatCellKind(activeSection.id, row, 1);
-      if (firstKind === "vip" || firstKind === "panitia") {
-        return true;
-      }
-      return unlockState.unlockedRows.has(row);
-    });
-
-    return (
-      <div className="space-y-2.5">
-        {visibleRows.map((row) => (
-          <div
-            key={`mobile-${activeSection.id}-row-${row}`}
-            className="space-y-1.5 py-2 border-b border-[#E9E6EC]/80 last:border-b-0"
-          >
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-semibold text-[#0A0010] tabular-nums">
-                Baris {row}
-              </span>
-              <span className="text-[11px] text-[#6B5B75]">
-                {activeSection.label} · {activeSection.positionLabel}
-              </span>
-            </div>
-            <div className={`grid gap-1.5 ${getSectionGridClass(activeSection.cols)}`}>
-              {Array.from({ length: activeSection.cols }, (_, idx) =>
-                renderMobileCell(activeSection, row, idx + 1)
-              )}
-            </div>
-          </div>
-        ))}
-
-        {unlockState.hasLockedRows && (
-          <div className="rounded-lg border border-dashed border-[#D8D0E0] bg-[#F5F2F8] px-3.5 py-2.5 flex items-start gap-2.5 text-xs text-[#6B5B75]">
-            <Lock className="w-4 h-4 text-[#8A00B8] shrink-0 mt-0.5" aria-hidden="true" />
-            <p className="leading-relaxed">
-              Baris berikutnya di {activeSection.label} terkunci sementara dan otomatis
-              terbuka 2 baris lagi saat keterisian baris terbuka mencapai{" "}
-              <strong className="text-[#1A0B22] tabular-nums">
-                {unlockState.nextUnlockAtCount}/{unlockState.openSeatsCount}
-              </strong>{" "}
-              kursi (saat ini{" "}
-              <strong className="text-[#8A00B8] tabular-nums">
-                {unlockState.occupiedInOpenCount}
-              </strong>{" "}
-              terisi).
-            </p>
-          </div>
-        )}
-      </div>
-    );
   }
 
   return (
@@ -626,90 +472,6 @@ export default function SeatMapPicker({
         </div>
       ) : (
         <div className="space-y-5">
-          {/* Gambar Panggung Sederhana */}
-          <div aria-label="Gambar Panggung" className="w-full max-w-2xl mx-auto">
-            <svg
-              viewBox="0 0 640 86"
-              role="img"
-              aria-label="Panggung ibadah di bagian depan ruangan menghadap ke jemaat"
-              className="w-full h-auto block"
-            >
-              {/* Latar panggung & tirai belakang */}
-              <rect
-                x="44"
-                y="6"
-                width="552"
-                height="10"
-                rx="3"
-                fill="#0A0010"
-              />
-              {/* Tangga samping kiri & kanan */}
-              <rect
-                x="56"
-                y="54"
-                width="34"
-                height="14"
-                rx="2"
-                fill="#F3EEF7"
-                stroke="#D5CEDB"
-                strokeWidth="1.2"
-              />
-              <line x1="56" y1="61" x2="90" y2="61" stroke="#D5CEDB" strokeWidth="1" />
-              <rect
-                x="550"
-                y="54"
-                width="34"
-                height="14"
-                rx="2"
-                fill="#F3EEF7"
-                stroke="#D5CEDB"
-                strokeWidth="1.2"
-              />
-              <line x1="550" y1="61" x2="584" y2="61" stroke="#D5CEDB" strokeWidth="1" />
-
-              {/* Platform panggung melengkung */}
-              <path
-                d="M 88 16 L 552 16 L 552 56 Q 320 82 88 56 Z"
-                fill="#FAF7FC"
-                stroke="#3B0052"
-                strokeOpacity="0.28"
-                strokeWidth="1.5"
-              />
-              {/* Aksen tepi depan emas */}
-              <path
-                d="M 88 56 Q 320 82 552 56"
-                fill="none"
-                stroke="#9B793E"
-                strokeWidth="2.5"
-                strokeLinecap="round"
-              />
-              {/* Siluet mimbar kecil di tengah */}
-              <rect
-                x="304"
-                y="46"
-                width="32"
-                height="12"
-                rx="2"
-                fill="#8A00B8"
-                fillOpacity="0.16"
-                stroke="#8A00B8"
-                strokeOpacity="0.45"
-                strokeWidth="1.2"
-              />
-              <text
-                x="320"
-                y="37"
-                textAnchor="middle"
-                fill="#0A0010"
-                fontSize="13"
-                fontWeight="700"
-                letterSpacing="4"
-              >
-                {CONTENT.rsvp.seats.stageLabel}
-              </text>
-            </svg>
-          </div>
-
           <div className="space-y-1 text-center text-xs text-[#6B5B75]">
             <p>{CONTENT.rsvp.seats.vipZoneOrientation}</p>
             <p className="text-[#3B0052] font-medium">
@@ -738,150 +500,184 @@ export default function SeatMapPicker({
             </div>
           )}
 
-          {/* TAMPILAN DESKTOP: 4 Blok Lengkap (7 - 7 - 6 - 7) Sejajar */}
-          <div className="hidden lg:block space-y-2.5">
-            {/* Header 4 Blok */}
-            <div className="flex items-end gap-4">
-              <div className="w-8 shrink-0 text-right text-[11px] font-semibold text-[#6B5B75] pb-1">
-                Brs
-              </div>
-              {SEAT_SECTIONS.map((section) => {
-                const stat = sectionStats[section.id];
-                const openAvailCount = isOverflowUnlocked
-                  ? stat.openOverflowAvailable
-                  : stat.openRecommendedAvailable;
-                return (
-                  <div
-                    key={`head-${section.id}`}
-                    className={`${getSectionFlexClass(
-                      section.cols
-                    )} text-center pb-1.5 border-b border-[#E9E6EC]`}
-                  >
-                    <p className="text-sm font-semibold text-[#0A0010]">
-                      {section.label}
-                    </p>
-                    <p className="text-[11px] text-[#6B5B75] tabular-nums">
-                      {section.positionLabel} · {section.cols} kol ·{" "}
-                      <span className="font-semibold text-[#8A00B8]">
-                        {openAvailCount} terbuka
-                      </span>
-                    </p>
-                  </div>
-                );
-              })}
-            </div>
-
-            {/* Zona Utama 300 Kursi Rekomendasi (Baris 1 - 12) */}
-            <div className="space-y-1.5">{renderDesktopRows(RECOMMENDED_ROWS)}</div>
-
-            {/* Zona Tambahan (Baris 13 - 18): HANYA tampil saat 300 penuh */}
-            {isOverflowUnlocked && (
-              <div className="pt-4 mt-3 border-t-2 border-dashed border-[#8A00B8]/30 space-y-2">
-                <div className="flex items-center justify-between pl-12 text-xs font-semibold text-[#3B0052]">
-                  <span>
-                    Area Lanjutan (Baris {OVERFLOW_START_ROW}–{TOTAL_ROWS})
-                  </span>
-                  <span className="tabular-nums text-[#8A00B8]">
-                    {openOverflowAvailable} terbuka
-                  </span>
-                </div>
-                <div className="space-y-1.5">{renderDesktopRows(OVERFLOW_ROWS)}</div>
-              </div>
-            )}
-
-            {/* Ringkasan Kapasitas Bawah per Blok */}
-            <div className="flex items-center gap-4 pt-2 border-t border-[#E9E6EC]">
-              <div className="w-8 shrink-0" aria-hidden="true" />
-              {SEAT_SECTIONS.map((section) => {
-                const stat = sectionStats[section.id];
-                const shownSeats = isOverflowUnlocked
-                  ? section.recommendedTotalSeats + section.overflowTotalSeats
-                  : section.recommendedTotalSeats;
-                const openAvailCount = isOverflowUnlocked
-                  ? stat.openOverflowAvailable
-                  : stat.openRecommendedAvailable;
-                return (
-                  <div
-                    key={`foot-${section.id}`}
-                    className={`${getSectionFlexClass(
-                      section.cols
-                    )} text-center text-xs text-[#6B5B75] tabular-nums`}
-                  >
-                    <span className="font-semibold text-[#0A0010]">
-                      {shownSeats}
-                    </span>{" "}
-                    kursi{" "}
-                    <span className="text-[#8A00B8]">({openAvailCount} terbuka)</span>
-                  </div>
-                );
-              })}
-            </div>
+          {/* Petunjuk geser ke samping khusus layar ponsel & tablet */}
+          <div className="lg:hidden flex items-center justify-center gap-2 text-xs font-medium text-[#3B0052] bg-[#F3EEF7] border border-[#E2D9EA] rounded-lg px-3 py-2">
+            <ArrowLeftRight className="w-4 h-4 text-[#8A00B8] shrink-0" aria-hidden="true" />
+            <span>
+              Geser denah ke kiri/kanan untuk melihat seluruh Blok 1–4 secara utuh
+            </span>
           </div>
 
-          {/* TAMPILAN PONSEL & TABLET: Pemilih 4 Blok (7 - 7 - 6 - 7) */}
-          <div className="lg:hidden space-y-4">
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1.5 bg-[#E9E6EC]/75 rounded-lg">
-              {SEAT_SECTIONS.map((section) => {
-                const isActive = section.id === activeSection.id;
-                const stat = sectionStats[section.id];
-                const openAvailCount = isOverflowUnlocked
-                  ? stat.openOverflowAvailable
-                  : stat.openRecommendedAvailable;
-                const selCount =
-                  stat.recommendedSelected + stat.overflowSelected;
-                return (
-                  <button
-                    key={`tab-${section.id}`}
-                    type="button"
-                    onClick={() => setActiveSectionId(section.id)}
-                    className={`min-h-[48px] px-2.5 py-2 rounded-md text-xs font-semibold transition-colors cursor-pointer flex flex-col items-center justify-center leading-tight ${
-                      isActive
-                        ? "bg-white text-[#0A0010] shadow-xs"
-                        : "text-[#6B5B75] hover:text-[#1A0B22]"
-                    }`}
+          {/* TAMPILAN TERPADU DESKTOP, TABLET & PONSEL (scroll horizontal pada layar sempit) */}
+          <div className="overflow-x-auto overscroll-x-contain pb-3">
+            <div className="min-w-[1080px] lg:min-w-0 lg:w-full space-y-4">
+              {/* Gambar Panggung Sederhana selaras di atas 4 blok */}
+              <div aria-label="Gambar Panggung" className="pl-11 lg:pl-12">
+                <div className="w-full max-w-2xl mx-auto">
+                  <svg
+                    viewBox="0 0 640 86"
+                    role="img"
+                    aria-label="Panggung ibadah di bagian depan ruangan menghadap ke jemaat"
+                    className="w-full h-auto block"
                   >
-                    <span>
-                      {section.label} · {section.positionLabel}
-                    </span>
-                    <span className="mt-0.5 text-[11px] font-normal text-[#6B5B75] tabular-nums">
-                      {section.cols} kol · {openAvailCount} terbuka
-                      {selCount > 0 ? ` · ${selCount} pilih` : ""}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+                    {/* Latar panggung & tirai belakang */}
+                    <rect
+                      x="44"
+                      y="6"
+                      width="552"
+                      height="10"
+                      rx="3"
+                      fill="#0A0010"
+                    />
+                    {/* Tangga samping kiri & kanan */}
+                    <rect
+                      x="56"
+                      y="54"
+                      width="34"
+                      height="14"
+                      rx="2"
+                      fill="#F3EEF7"
+                      stroke="#D5CEDB"
+                      strokeWidth="1.2"
+                    />
+                    <line x1="56" y1="61" x2="90" y2="61" stroke="#D5CEDB" strokeWidth="1" />
+                    <rect
+                      x="550"
+                      y="54"
+                      width="34"
+                      height="14"
+                      rx="2"
+                      fill="#F3EEF7"
+                      stroke="#D5CEDB"
+                      strokeWidth="1.2"
+                    />
+                    <line x1="550" y1="61" x2="584" y2="61" stroke="#D5CEDB" strokeWidth="1" />
 
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#6B5B75] px-1">
-              <span>
-                Menampilkan:{" "}
-                <strong className="text-[#0A0010]">
-                  {activeSection.label} ({activeSection.positionLabel})
-                </strong>{" "}
-                — {activeSection.cols} kolom (
-                {isOverflowUnlocked
-                  ? sectionStats[activeSection.id].openOverflowAvailable
-                  : sectionStats[activeSection.id].openRecommendedAvailable}{" "}
-                kursi terbuka)
-              </span>
-            </div>
-
-            <div className="space-y-2.5">
-              {renderMobileRows(RECOMMENDED_ROWS, "recommended")}
-
-              {isOverflowUnlocked && (
-                <div className="pt-3 mt-2 border-t-2 border-dashed border-[#8A00B8]/30 space-y-2.5">
-                  <div className="flex items-center justify-between text-xs font-semibold text-[#3B0052] px-1">
-                    <span>
-                      Area Lanjutan ({OVERFLOW_START_ROW}–{TOTAL_ROWS})
-                    </span>
-                    <span className="tabular-nums text-[#8A00B8]">
-                      {sectionStats[activeSection.id].openOverflowAvailable} terbuka
-                    </span>
-                  </div>
-                  {renderMobileRows(OVERFLOW_ROWS, "overflow")}
+                    {/* Platform panggung melengkung */}
+                    <path
+                      d="M 88 16 L 552 16 L 552 56 Q 320 82 88 56 Z"
+                      fill="#FAF7FC"
+                      stroke="#3B0052"
+                      strokeOpacity="0.28"
+                      strokeWidth="1.5"
+                    />
+                    {/* Aksen tepi depan emas */}
+                    <path
+                      d="M 88 56 Q 320 82 552 56"
+                      fill="none"
+                      stroke="#9B793E"
+                      strokeWidth="2.5"
+                      strokeLinecap="round"
+                    />
+                    {/* Siluet mimbar kecil di tengah */}
+                    <rect
+                      x="304"
+                      y="46"
+                      width="32"
+                      height="12"
+                      rx="2"
+                      fill="#8A00B8"
+                      fillOpacity="0.16"
+                      stroke="#8A00B8"
+                      strokeOpacity="0.45"
+                      strokeWidth="1.2"
+                    />
+                    <text
+                      x="320"
+                      y="37"
+                      textAnchor="middle"
+                      fill="#0A0010"
+                      fontSize="13"
+                      fontWeight="700"
+                      letterSpacing="4"
+                    >
+                      {CONTENT.rsvp.seats.stageLabel}
+                    </text>
+                  </svg>
                 </div>
-              )}
+              </div>
+
+              <div className="space-y-2.5">
+                {/* Header 4 Blok */}
+                <div className="flex items-end gap-3 lg:gap-4">
+                  <div className="sticky left-0 z-10 bg-[#FBF8FD] w-8 pr-1.5 shrink-0 text-right text-[11px] font-semibold text-[#6B5B75] pb-1">
+                    Brs
+                  </div>
+                  {SEAT_SECTIONS.map((section) => {
+                    const stat = sectionStats[section.id];
+                    const openAvailCount = isOverflowUnlocked
+                      ? stat.openOverflowAvailable
+                      : stat.openRecommendedAvailable;
+                    return (
+                      <div
+                        key={`head-${section.id}`}
+                        className={`${getSectionFlexClass(
+                          section.cols
+                        )} text-center pb-1.5 border-b border-[#E9E6EC]`}
+                      >
+                        <p className="text-sm font-semibold text-[#0A0010]">
+                          {section.label}
+                        </p>
+                        <p className="text-[11px] text-[#6B5B75] tabular-nums">
+                          {section.positionLabel} · {section.cols} kol ·{" "}
+                          <span className="font-semibold text-[#8A00B8]">
+                            {openAvailCount} terbuka
+                          </span>
+                        </p>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Zona Utama 300 Kursi Rekomendasi (Baris 1 - 12) */}
+                <div className="space-y-1.5">{renderMapRows(RECOMMENDED_ROWS)}</div>
+
+                {/* Zona Tambahan (Baris 13 - 18): HANYA tampil saat 300 penuh */}
+                {isOverflowUnlocked && (
+                  <div className="pt-4 mt-3 border-t-2 border-dashed border-[#8A00B8]/30 space-y-2">
+                    <div className="flex items-center justify-between pl-11 lg:pl-12 text-xs font-semibold text-[#3B0052]">
+                      <span>
+                        Area Lanjutan (Baris {OVERFLOW_START_ROW}–{TOTAL_ROWS})
+                      </span>
+                      <span className="tabular-nums text-[#8A00B8]">
+                        {openOverflowAvailable} terbuka
+                      </span>
+                    </div>
+                    <div className="space-y-1.5">{renderMapRows(OVERFLOW_ROWS)}</div>
+                  </div>
+                )}
+
+                {/* Ringkasan Kapasitas Bawah per Blok */}
+                <div className="flex items-center gap-3 lg:gap-4 pt-2 border-t border-[#E9E6EC]">
+                  <div
+                    className="sticky left-0 z-10 bg-[#FBF8FD] w-8 shrink-0"
+                    aria-hidden="true"
+                  />
+                  {SEAT_SECTIONS.map((section) => {
+                    const stat = sectionStats[section.id];
+                    const shownSeats = isOverflowUnlocked
+                      ? section.recommendedTotalSeats + section.overflowTotalSeats
+                      : section.recommendedTotalSeats;
+                    const openAvailCount = isOverflowUnlocked
+                      ? stat.openOverflowAvailable
+                      : stat.openRecommendedAvailable;
+                    return (
+                      <div
+                        key={`foot-${section.id}`}
+                        className={`${getSectionFlexClass(
+                          section.cols
+                        )} text-center text-xs text-[#6B5B75] tabular-nums`}
+                      >
+                        <span className="font-semibold text-[#0A0010]">
+                          {shownSeats}
+                        </span>{" "}
+                        kursi{" "}
+                        <span className="text-[#8A00B8]">({openAvailCount} terbuka)</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
           </div>
         </div>
