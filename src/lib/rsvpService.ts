@@ -16,12 +16,16 @@ import {
 import { auth, db, handleFirestoreError, OperationType } from "./firebase.ts";
 import { CONTENT } from "../config/content.js";
 import {
+  canonicalizeSeatDoc,
+  canonicalizeSeatId,
+  extractSeatIdsFromRsvp,
   formatSeatLabel,
   GuestTier,
   isNoSeatTier,
   isSeatAllowedForTier,
   normalizeGuestTier,
   parseSeatId,
+  toLegacyDeretSeatId,
 } from "../utils/seats.ts";
 import {
   canonicalizeAddress,
@@ -41,6 +45,12 @@ import {
 const ALLOWED_SOURCES = new Set(["Teman", "Keluarga", "Gereja", "Media Sosial"]);
 const MAX_GUESTS = 3;
 const VIP_MAX_GUESTS = 100;
+const PANITIA_EMAIL = "jufrontamoama@gmail.com";
+
+function isSignedInPanitia(): boolean {
+  const email = String(auth.currentUser?.email || "").trim().toLowerCase();
+  return Boolean(auth.currentUser?.emailVerified && email === PANITIA_EMAIL);
+}
 
 export class AuthRequiredError extends Error {
   constructor(
@@ -283,7 +293,10 @@ function sanitizeAndValidatePayload(payload: SubmitRsvpPayload) {
 
   if (!noSeatTier) {
     const rawSeats = Array.isArray(payload.kursiIds) ? payload.kursiIds : [];
-    kursiIds = rawSeats.map((s) => String(s || "").trim().toUpperCase());
+    kursiIds = rawSeats.map((s) => {
+      const cleaned = String(s || "").trim().toUpperCase();
+      return canonicalizeSeatId(cleaned) || cleaned;
+    });
 
     if (kursiIds.length !== jumlahPeserta) {
       throw new RsvpValidationError(
@@ -377,16 +390,22 @@ export async function submitRsvpToFirestore(payload: SubmitRsvpPayload) {
   }));
   const rsvpRef = doc(db, "rsvps", uid);
 
-  // Transaksi atomik penuh di server Firestore: membaca seluruh kunci unik & kursi terlebih dahulu
-  // lalu menulis secara atomik. Jika 2 pengguna memilih dan mengirim kursi sama bersamaan,
-  // Firestore memserialisasi commit di server, me-retry transaksi kedua, dan langsung menolaknya.
+  // Transaksi atomik penuh di server Firestore:
+  // Sebelum menulis ke seats/B{block}-{RR}-{CC}, cek BOTH seats/B... DAN seats/D...
+  // Jika salah satu sudah ada, batalkan & tolak. Hanya tulis 1 dokumen kanonik B...
   const seatRefs = noSeatTier
     ? []
-    : sanitized.kursiIds.map((seatId) => ({
-        seatId,
-        ref: doc(db, "seats", seatId),
-        parsed: parseSeatId(seatId)!,
-      }));
+    : sanitized.kursiIds.map((seatId) => {
+        const legacyId = toLegacyDeretSeatId(seatId);
+        return {
+          seatId,
+          legacyId,
+          ref: doc(db, "seats", seatId),
+          legacyRef: doc(db, "seats", legacyId),
+          label: formatSeatLabel(seatId).slice(0, 60),
+          parsed: parseSeatId(seatId)!,
+        };
+      });
 
   const createdAtServer = serverTimestamp();
 
@@ -399,6 +418,7 @@ export async function submitRsvpToFirestore(payload: SubmitRsvpPayload) {
         addressSnap,
         companionSnaps,
         seatSnaps,
+        legacySeatSnaps,
       ] = await Promise.all([
         transaction.get(rsvpRef),
         transaction.get(phoneLockRef),
@@ -406,6 +426,7 @@ export async function submitRsvpToFirestore(payload: SubmitRsvpPayload) {
         transaction.get(addressLockRef),
         Promise.all(companionLockRefs.map((comp) => transaction.get(comp.ref))),
         Promise.all(seatRefs.map((item) => transaction.get(item.ref))),
+        Promise.all(seatRefs.map((item) => transaction.get(item.legacyRef))),
       ]);
 
       if (rsvpSnap.exists()) {
@@ -448,7 +469,7 @@ export async function submitRsvpToFirestore(payload: SubmitRsvpPayload) {
 
       const newlyOccupied: string[] = [];
       for (let i = 0; i < seatRefs.length; i += 1) {
-        if (seatSnaps[i].exists()) {
+        if (seatSnaps[i].exists() || legacySeatSnaps[i].exists()) {
           newlyOccupied.push(seatRefs[i].seatId);
         }
       }
@@ -481,9 +502,11 @@ export async function submitRsvpToFirestore(payload: SubmitRsvpPayload) {
       for (const item of seatRefs) {
         transaction.set(item.ref, {
           tier: item.parsed.tier,
+          block: item.parsed.block || 1,
           side: item.parsed.side,
           row: item.parsed.row,
           col: item.parsed.col,
+          label: item.label,
           phoneHash,
           uid,
           createdAt: createdAtServer,
@@ -592,8 +615,11 @@ export async function submitRsvpToFirestore(payload: SubmitRsvpPayload) {
 
       const newlyOccupied: string[] = [];
       for (const item of seatRefs) {
-        const seatSnap = await getDocFromServer(item.ref);
-        if (seatSnap.exists()) {
+        const [seatSnap, legacySnap] = await Promise.all([
+          getDocFromServer(item.ref),
+          getDocFromServer(item.legacyRef),
+        ]);
+        if (seatSnap.exists() || legacySnap.exists()) {
           newlyOccupied.push(item.seatId);
         }
       }
@@ -667,9 +693,51 @@ export async function submitRsvpToFirestore(payload: SubmitRsvpPayload) {
   };
 }
 
+function addSeatDocsToOccupiedMap(
+  docs: Array<{ id: string; data: () => Record<string, unknown> }>,
+  occupied: Map<string, { tier: GuestTier }>,
+  seatIds: string[]
+) {
+  for (const docSnap of docs) {
+    const data = docSnap.data() || {};
+    const canonicalId = canonicalizeSeatDoc(docSnap.id, data);
+    if (!canonicalId) continue;
+    const docTier = normalizeGuestTier(data.tier);
+    occupied.set(canonicalId, { tier: docTier });
+    seatIds.push(canonicalId);
+  }
+}
+
+async function mergePanitiaRsvpSeatsIntoMap(
+  occupied: Map<string, { tier: GuestTier }>,
+  seatIds: string[]
+) {
+  if (!isSignedInPanitia()) return;
+  try {
+    const rsvpSnap = await getDocsFromServer(collection(db, "rsvps"));
+    for (const docSnap of rsvpSnap.docs) {
+      const data = docSnap.data() || {};
+      const extracted = extractSeatIdsFromRsvp({
+        kursiIds: data.kursiIds,
+        kursiLabels: data.kursiLabels,
+      });
+      const rsvpTier = normalizeGuestTier(data.kategoriTamu);
+      for (const canonicalId of extracted) {
+        if (!occupied.has(canonicalId)) {
+          occupied.set(canonicalId, { tier: rsvpTier });
+        }
+        seatIds.push(canonicalId);
+      }
+    }
+  } catch {
+    // Non-blocking: jika akun bukan panitia / gagal baca rsvps, tetap gunakan data /seats
+  }
+}
+
 /**
- * Mengambil seluruh dokumen kursi terisi dari koleksi /seats (tanpa filter tier agar kursi
- * dengan nilai tier lama/berbeda tidak tersembunyi di denah).
+ * Mengambil seluruh kursi terisi kanonik B{block}-{RR}-{CC} dari koleksi /seats
+ * (menormalkan awalan B, D, BLOK, KT, KANAN_TENGAH, KP, side d1-d4, dan label).
+ * Khusus akun panitia yang berwenang, hasil juga digabungkan dengan koleksi /rsvps.
  */
 export async function fetchOccupiedSeatsOnce(
   _tier: GuestTier,
@@ -682,9 +750,9 @@ export async function fetchOccupiedSeatsOnce(
     if (cachedSeatIds) {
       const cachedMap = new Map<string, { tier: GuestTier }>();
       for (const seatId of cachedSeatIds) {
-        const normalizedId = String(seatId || "").trim().toUpperCase();
-        if (normalizedId) {
-          cachedMap.set(normalizedId, { tier: "reguler" });
+        const canonicalId = canonicalizeSeatId(seatId, { allowHistorical: true });
+        if (canonicalId) {
+          cachedMap.set(canonicalId, { tier: "reguler" });
         }
       }
       return cachedMap;
@@ -692,20 +760,15 @@ export async function fetchOccupiedSeatsOnce(
   }
 
   const seatsPath = "seats";
-  const seatsQuery = query(collection(db, seatsPath), limit(500));
+  const seatsQuery = query(collection(db, seatsPath), limit(1000));
 
   try {
     const snapshot = await getDocsFromServer(seatsQuery);
     const occupied = new Map<string, { tier: GuestTier }>();
     const seatIds: string[] = [];
-    for (const docSnap of snapshot.docs) {
-      const normalizedId = String(docSnap.id || "").trim().toUpperCase();
-      if (!normalizedId) continue;
-      const docTier = normalizeGuestTier(docSnap.data()?.tier);
-      occupied.set(normalizedId, { tier: docTier });
-      seatIds.push(normalizedId);
-    }
-    saveCachedOccupiedSeats(cacheKey, seatIds);
+    addSeatDocsToOccupiedMap(snapshot.docs, occupied, seatIds);
+    await mergePanitiaRsvpSeatsIntoMap(occupied, seatIds);
+    saveCachedOccupiedSeats(cacheKey, Array.from(new Set(seatIds)));
     return occupied;
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, seatsPath);
@@ -721,22 +784,23 @@ export function subscribeOccupiedSeats(
   onError?: (err: unknown) => void
 ) {
   const seatsPath = "seats";
-  const seatsQuery = query(collection(db, seatsPath), limit(500));
+  const seatsQuery = query(collection(db, seatsPath), limit(1000));
+  let active = true;
 
-  return onSnapshot(
+  const unsubscribe = onSnapshot(
     seatsQuery,
-    (snapshot) => {
+    async (snapshot) => {
       const occupied = new Map<string, { tier: GuestTier }>();
       const seatIds: string[] = [];
-      for (const docSnap of snapshot.docs) {
-        const normalizedId = String(docSnap.id || "").trim().toUpperCase();
-        if (!normalizedId) continue;
-        const docTier = normalizeGuestTier(docSnap.data()?.tier);
-        occupied.set(normalizedId, { tier: docTier });
-        seatIds.push(normalizedId);
+      addSeatDocsToOccupiedMap(snapshot.docs, occupied, seatIds);
+
+      if (!snapshot.metadata.fromCache && isSignedInPanitia()) {
+        await mergePanitiaRsvpSeatsIntoMap(occupied, seatIds);
       }
+      if (!active) return;
+
       if (!snapshot.metadata.fromCache) {
-        saveCachedOccupiedSeats("all", seatIds);
+        saveCachedOccupiedSeats("all", Array.from(new Set(seatIds)));
       }
       onData(occupied, { fromCache: snapshot.metadata.fromCache });
     },
@@ -750,6 +814,11 @@ export function subscribeOccupiedSeats(
       }
     }
   );
+
+  return () => {
+    active = false;
+    unsubscribe();
+  };
 }
 
 function mapSnapshotToRecord(
@@ -872,22 +941,69 @@ export function subscribePanitiaRsvps(
   );
 }
 
+export interface SeatAuditDoc {
+  id: string;
+  canonicalId: string | null;
+  block: number | null;
+  side: string;
+  row: number | null;
+  col: number | null;
+  label: string;
+  tier: string;
+  uid: string;
+}
+
+/**
+ * Audit baca-saja untuk membandingkan dokumen kunci /seats dengan /rsvps di panel panitia.
+ * Tidak menulis, mengubah, atau menghapus data apa pun di Firestore.
+ */
+export async function fetchSeatsAuditOnce(): Promise<SeatAuditDoc[]> {
+  const seatsPath = "seats";
+  const seatsQuery = query(collection(db, seatsPath), limit(1000));
+
+  try {
+    const snapshot = await getDocsFromServer(seatsQuery);
+    return snapshot.docs.map((docSnap) => {
+      const data = docSnap.data() || {};
+      const rawId = String(docSnap.id || "").trim();
+      const canonicalId = canonicalizeSeatDoc(rawId, data);
+      return {
+        id: rawId,
+        canonicalId,
+        block: Number.isInteger(Number(data.block)) ? Number(data.block) : null,
+        side: String(data.side || ""),
+        row: Number.isInteger(Number(data.row)) ? Number(data.row) : null,
+        col: Number.isInteger(Number(data.col)) ? Number(data.col) : null,
+        label: String(data.label || ""),
+        tier: String(data.tier || ""),
+        uid: String(data.uid || ""),
+      };
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, seatsPath);
+  }
+}
+
 export async function fetchPanitiaRsvpsOnce(options?: {
   fromServer?: boolean;
 }): Promise<RsvpRecord[]> {
-  const rsvpsQuery = query(
-    collection(db, "rsvps"),
-    orderBy("createdAt", "desc")
-  );
+  // Tanpa orderBy di query agar dokumen lama/impor tanpa field createdAt tidak tersembunyi oleh Firestore
+  const rsvpsQuery = query(collection(db, "rsvps"));
   const useServer = options?.fromServer !== false;
 
   try {
     const snapshot = useServer
       ? await getDocsFromServer(rsvpsQuery)
       : await getDocs(rsvpsQuery);
-    return snapshot.docs.map((docSnap) =>
+    const rows = snapshot.docs.map((docSnap) =>
       mapSnapshotToRecord(docSnap.id, docSnap.data())
     );
+    rows.sort((a, b) => {
+      const timeA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+      const timeB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+      return (Number.isNaN(timeB) ? 0 : timeB) - (Number.isNaN(timeA) ? 0 : timeA);
+    });
+    return rows;
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, "rsvps");
   }

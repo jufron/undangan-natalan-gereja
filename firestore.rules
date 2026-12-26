@@ -49,24 +49,30 @@ service cloud.firestore {
     function isValidSeatId(seatId) {
       return seatId is string
         && seatId.size() == 8
-        && seatId.matches('^D[1-4]-(0[1-9]|1[0-8])-0[1-7]$');
+        && seatId.matches('^[BD][1-4]-(0[1-9]|1[0-8])-0[1-7]$');
+    }
+
+    function alternateSeatId(seatId) {
+      return seatId[0:1] == 'B'
+        ? 'D' + seatId[1:8]
+        : 'B' + seatId[1:8];
     }
 
     function isSeatMatchesTier(seatId, tier) {
       return tier == 'reguler' && (
-        // Deret 1 (Kiri, 7 kolom): Baris 1-11 & 13-17 (1-7), Baris 12 (1-3), Baris 18 (1-4)
-        seatId.matches('^D1-(0[1-9]|1[01]|1[3-7])-0[1-7]$')
-        || seatId.matches('^D1-12-0[1-3]$')
-        || seatId.matches('^D1-18-0[1-4]$')
-        // Deret 2 (Kiri Tengah, 7 kolom): Baris 1-3 VIP; Baris 4-11 & 13-17 (1-7), Baris 18 (1-4) Reguler
-        || seatId.matches('^D2-(0[4-9]|1[01]|1[3-7])-0[1-7]$')
-        || seatId.matches('^D2-18-0[1-4]$')
-        // Deret 3 (Kanan Tengah, 6 kolom): Baris 1-3 VIP; Baris 4-11 & 13-17 (1-6), Baris 18 (1-3) Reguler
-        || seatId.matches('^D3-(0[4-9]|1[01]|1[3-7])-0[1-6]$')
-        || seatId.matches('^D3-18-0[1-3]$')
+        // Blok 1 (Kiri, 7 kolom): Baris 1-11 & 13-17 (1-7), Baris 12 (1-3), Baris 18 (1-4)
+        seatId.matches('^[BD]1-(0[1-9]|1[01]|1[3-7])-0[1-7]$')
+        || seatId.matches('^[BD]1-12-0[1-3]$')
+        || seatId.matches('^[BD]1-18-0[1-4]$')
+        // Blok 2 (Kiri Tengah, 7 kolom): Baris 1-3 VIP; Baris 4-11 & 13-17 (1-7), Baris 18 (1-4) Reguler
+        || seatId.matches('^[BD]2-(0[4-9]|1[01]|1[3-7])-0[1-7]$')
+        || seatId.matches('^[BD]2-18-0[1-4]$')
+        // Blok 3 (Kanan Tengah, 6 kolom): Baris 1-3 VIP; Baris 4-11 & 13-17 (1-6), Baris 18 (1-3) Reguler
+        || seatId.matches('^[BD]3-(0[4-9]|1[01]|1[3-7])-0[1-6]$')
+        || seatId.matches('^[BD]3-18-0[1-3]$')
         // Blok 4 (Kanan Pojok, 7 kolom): Baris 1-8 Panitia (56 kursi); Baris 9-11 & 13-17 (1-7), Baris 18 (1-4) Reguler
-        || seatId.matches('^D4-(09|1[01]|1[3-7])-0[1-7]$')
-        || seatId.matches('^D4-18-0[1-4]$')
+        || seatId.matches('^[BD]4-(09|1[01]|1[3-7])-0[1-7]$')
+        || seatId.matches('^[BD]4-18-0[1-4]$')
       );
     }
 
@@ -80,9 +86,25 @@ service cloud.firestore {
 
     function isValidSeatLock(data, seatId) {
       return data.keys().hasAll(['tier', 'side', 'row', 'col', 'phoneHash', 'uid', 'createdAt'])
-        && data.keys().hasOnly(['tier', 'side', 'row', 'col', 'phoneHash', 'uid', 'createdAt'])
+        && data.keys().hasOnly(['tier', 'block', 'side', 'row', 'col', 'label', 'phoneHash', 'uid', 'createdAt'])
         && data.tier is string
         && data.tier == 'reguler'
+        && (!('block' in data) || (
+          data.block is int
+          && data.block >= 1
+          && data.block <= 4
+          && (
+            (data.block == 1 && seatId.matches('^[BD]1-.*'))
+            || (data.block == 2 && seatId.matches('^[BD]2-.*'))
+            || (data.block == 3 && seatId.matches('^[BD]3-.*'))
+            || (data.block == 4 && seatId.matches('^[BD]4-.*'))
+          )
+        ))
+        && (!('label' in data) || (
+          data.label is string
+          && data.label.size() >= 3
+          && data.label.size() <= 60
+        ))
         && data.side is string
         && data.side in ['d1', 'd2', 'd3', 'd4']
         && data.row is int
@@ -92,10 +114,10 @@ service cloud.firestore {
         && data.col >= 1
         && data.col <= 7
         && (
-          (data.side == 'd1' && seatId.matches('^D1-.*'))
-          || (data.side == 'd2' && seatId.matches('^D2-.*'))
-          || (data.side == 'd3' && seatId.matches('^D3-.*'))
-          || (data.side == 'd4' && seatId.matches('^D4-.*'))
+          (data.side == 'd1' && seatId.matches('^[BD]1-.*'))
+          || (data.side == 'd2' && seatId.matches('^[BD]2-.*'))
+          || (data.side == 'd3' && seatId.matches('^[BD]3-.*'))
+          || (data.side == 'd4' && seatId.matches('^[BD]4-.*'))
         )
         && isSeatMatchesTier(seatId, data.tier)
         && isValidHashId(data.phoneHash)
@@ -137,12 +159,15 @@ service cloud.firestore {
           isValidSeatId(data.kursiIds[1])
           && isSeatMatchesTier(data.kursiIds[1], 'reguler')
           && data.kursiIds[0] != data.kursiIds[1]
+          && data.kursiIds[0] != alternateSeatId(data.kursiIds[1])
         ))
         && (data.kursiIds.size() < 3 || (
           isValidSeatId(data.kursiIds[2])
           && isSeatMatchesTier(data.kursiIds[2], 'reguler')
           && data.kursiIds[0] != data.kursiIds[2]
+          && data.kursiIds[0] != alternateSeatId(data.kursiIds[2])
           && data.kursiIds[1] != data.kursiIds[2]
+          && data.kursiIds[1] != alternateSeatId(data.kursiIds[2])
         ))
         && data.kursiLabels is list
         && data.kursiLabels.size() == data.jumlahPeserta
@@ -303,6 +328,7 @@ service cloud.firestore {
       allow create: if isVerifiedUser()
         && isValidSeatId(seatId)
         && isValidSeatLock(incoming(), seatId)
+        && !exists(/databases/$(database)/documents/seats/$(alternateSeatId(seatId)))
         && getAfter(/databases/$(database)/documents/rsvps/$(request.auth.uid)).data.kategoriTamu == 'reguler'
         && getAfter(/databases/$(database)/documents/rsvps/$(request.auth.uid)).data.phoneHash == incoming().phoneHash
         && getAfter(/databases/$(database)/documents/rsvps/$(request.auth.uid)).data.kursiIds.hasAny([seatId]);

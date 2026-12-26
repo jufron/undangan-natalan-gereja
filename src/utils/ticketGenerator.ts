@@ -82,8 +82,6 @@ export function getTicketSeatLabels(session: TicketSessionData): string[] {
       String(label)
         .replace(/\s*\((VIP|Reguler)\)$/i, "")
         .replace(/\bDeret\s+([1-4])\b/gi, "Blok $1")
-        .replace(/\s*\((Kiri|Kiri Tengah|Kanan Tengah|Kanan Pojok)\)/gi, "")
-        .replace(/·\s*No\.\s+(\d+)/i, "· Kursi $1")
         .trim()
     );
   }

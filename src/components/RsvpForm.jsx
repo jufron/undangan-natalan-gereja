@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { AlertCircle, Loader2, Minus, Plus } from "lucide-react";
 import { EVENT } from "../config/event";
 import { CONTENT } from "../config/content";
-import { formatSeatLabel } from "../utils/seats";
+import { canonicalizeSeatId, formatSeatLabel } from "../utils/seats";
 import { validateRsvpForm } from "../utils/validators";
 import {
   AlreadyRegisteredError,
@@ -169,7 +169,8 @@ export default function RsvpForm({
   }
 
   function handleToggleSeat(rawSeatId, targetCount) {
-    const seatId = String(rawSeatId || "").trim().toUpperCase();
+    const cleaned = String(rawSeatId || "").trim().toUpperCase();
+    const seatId = canonicalizeSeatId(cleaned) || cleaned;
     if (!seatId || occupiedSeats.has(seatId)) return "ignored";
 
     let status = "ok";
@@ -177,7 +178,10 @@ export default function RsvpForm({
       const currentSeats = Array.from(
         new Set(
           prev.kursiIds
-            .map((id) => String(id || "").trim().toUpperCase())
+            .map((id) => {
+              const raw = String(id || "").trim().toUpperCase();
+              return canonicalizeSeatId(raw) || raw;
+            })
             .filter(Boolean)
         )
       );
@@ -347,7 +351,10 @@ export default function RsvpForm({
     const normalizedSeatIds = Array.from(
       new Set(
         form.kursiIds
-          .map((id) => String(id || "").trim().toUpperCase())
+          .map((id) => {
+            const raw = String(id || "").trim().toUpperCase();
+            return canonicalizeSeatId(raw) || raw;
+          })
           .filter(Boolean)
       )
     );
@@ -845,7 +852,10 @@ export default function RsvpForm({
               const deduped = Array.from(
                 new Set(
                   (Array.isArray(nextSeatIds) ? nextSeatIds : [])
-                    .map((id) => String(id || "").trim().toUpperCase())
+                    .map((id) => {
+                      const raw = String(id || "").trim().toUpperCase();
+                      return canonicalizeSeatId(raw) || raw;
+                    })
                     .filter(Boolean)
                 )
               );

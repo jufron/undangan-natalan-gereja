@@ -192,6 +192,10 @@
           "description": "Zona kursi yang dapat dipilih tamu: reguler.",
           "enum": ["reguler"]
         },
+        "block": {
+          "type": "integer",
+          "description": "Nomor blok kursi resmi (1 hingga 4)."
+        },
         "side": {
           "type": "string",
           "description": "Posisi blok ruangan: d1 (Kiri), d2 (Kiri Tengah), d3 (Kanan Tengah), d4 (Kanan Pojok).",
@@ -203,7 +207,13 @@
         },
         "col": {
           "type": "integer",
-          "description": "Nomor kolom kursi dalam blok (1 hingga 7 untuk D1/D2/D4, 1 hingga 6 untuk D3)."
+          "description": "Nomor kolom kursi dalam blok (1 hingga 7 untuk B1/B2/B4, 1 hingga 6 untuk B3)."
+        },
+        "label": {
+          "type": "string",
+          "description": "Label kursi standar: Blok {block} ({subtitle}) · Baris {row} · No. {col}.",
+          "minLength": 3,
+          "maxLength": 60
         },
         "phoneHash": {
           "type": "string",
@@ -257,7 +267,7 @@
       "schema": {
         "$ref": "#/entities/SeatLock"
       },
-      "description": "Koleksi status keterisian kursi Reguler tanpa PII (ID: D1-01-01 s.d. D4-18-04 pada denah 4 blok 7-7-6-7) untuk tampilan ketersediaan real-time dan penguncian anti-bentrok."
+      "description": "Koleksi status keterisian kursi Reguler tanpa PII (ID standar baru: B1-01-01 s.d. B4-18-04, kompatibel baca dengan awalan D lama) untuk tampilan ketersediaan real-time dan penguncian anti-bentrok."
     }
   }
 }

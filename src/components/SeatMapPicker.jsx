@@ -2,12 +2,14 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowLeftRight, Check, Loader2, Lock, RefreshCw, X } from "lucide-react";
 import { CONTENT } from "../config/content";
 import {
+  canonicalizeSeatId,
   formatSeatId,
   formatSeatLabel,
   getSeatCellKind,
   getSeatZoneTier,
   getSectionRowUnlockState,
   OVERFLOW_START_ROW,
+  parseSeatId,
   RECOMMENDED_MAX_ROW,
   SEAT_SECTIONS,
   TOTAL_PANITIA_SEATS,
@@ -155,18 +157,15 @@ export default function SeatMapPicker({
       return;
     }
     const filtered = selectedSeatIds.filter((seatId) => {
-      const parts = String(seatId).split("-");
-      const code = parts[0];
-      const row = Number(parts[1]);
-      if (!code || !Number.isInteger(row)) return false;
-      const sectionId = code.toLowerCase();
-      const stat = sectionStats[sectionId];
+      const parsed = parseSeatId(seatId);
+      if (!parsed || !parsed.block) return false;
+      const stat = sectionStats[parsed.side];
       if (!stat) return false;
-      const zone = getSeatZoneTier(row);
+      const zone = getSeatZoneTier(parsed.row);
       if (zone === "overflow" && !isOverflowUnlocked) return false;
       const unlockState =
         zone === "recommended" ? stat.recommendedUnlock : stat.overflowUnlock;
-      return unlockState.unlockedRows.has(row);
+      return unlockState.unlockedRows.has(parsed.row);
     });
 
     if (filtered.length !== selectedSeatIds.length) {
@@ -184,7 +183,8 @@ export default function SeatMapPicker({
   }
 
   function handleSeatClick(seatId) {
-    const normalizedId = String(seatId || "").trim().toUpperCase();
+    const rawId = String(seatId || "").trim().toUpperCase();
+    const normalizedId = canonicalizeSeatId(rawId) || rawId;
     setSelectionHint("");
     if (!normalizedId || occupiedSeats.has(normalizedId)) return;
 

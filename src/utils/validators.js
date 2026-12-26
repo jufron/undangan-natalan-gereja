@@ -1,5 +1,10 @@
 import { CONTENT } from "../config/content";
-import { isNoSeatTier, isSeatAllowedForTier, normalizeGuestTier } from "./seats";
+import {
+  canonicalizeSeatId,
+  isNoSeatTier,
+  isSeatAllowedForTier,
+  normalizeGuestTier,
+} from "./seats";
 
 export const ALLOWED_SOURCES = CONTENT.rsvp.fields.sourceOptions;
 export const PERSON_NAME_REGEX = /^[A-Za-z'., -]+$/;
@@ -219,9 +224,10 @@ export function validateRsvpForm(values, maxGuests = 3) {
 
   if (!noSeatTier) {
     const rawSeats = Array.isArray(values.kursiIds) ? values.kursiIds : [];
-    const selectedSeats = rawSeats.map((seatId) =>
-      String(seatId || "").trim().toUpperCase()
-    );
+    const selectedSeats = rawSeats.map((seatId) => {
+      const raw = String(seatId || "").trim().toUpperCase();
+      return canonicalizeSeatId(raw) || raw;
+    });
     if (Number.isInteger(count) && selectedSeats.length !== count) {
       errors.kursiIds = v.seatsCountMismatch.replace("{count}", String(count));
     } else if (new Set(selectedSeats).size !== selectedSeats.length) {
