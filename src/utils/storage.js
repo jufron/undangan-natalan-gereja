@@ -216,6 +216,7 @@ export function clearCachedOccupiedSeats(tier) {
     } else {
       window.sessionStorage.removeItem(`${SEATS_CACHE_PREFIX}vip`);
       window.sessionStorage.removeItem(`${SEATS_CACHE_PREFIX}reguler`);
+      window.sessionStorage.removeItem(`${SEATS_CACHE_PREFIX}all`);
     }
   } catch {
     // Abaikan

@@ -12,7 +12,6 @@ import {
   runTransaction,
   serverTimestamp,
   Timestamp,
-  where,
 } from "firebase/firestore";
 import { auth, db, handleFirestoreError, OperationType } from "./firebase.ts";
 import { CONTENT } from "../config/content.js";
@@ -513,7 +512,7 @@ export async function submitRsvpToFirestore(payload: SubmitRsvpPayload) {
     });
 
     clearCheckedNoRsvp(uid);
-    appendCachedOccupiedSeats(sanitized.kategoriTamu, sanitized.kursiIds);
+    appendCachedOccupiedSeats("all", sanitized.kursiIds);
   } catch (error) {
     if (error instanceof AlreadyRegisteredError) {
       clearCheckedNoRsvp(uid);
@@ -521,7 +520,7 @@ export async function submitRsvpToFirestore(payload: SubmitRsvpPayload) {
     }
 
     if (error instanceof SeatOccupiedError) {
-      appendCachedOccupiedSeats(sanitized.kategoriTamu, error.occupiedSeatIds);
+      appendCachedOccupiedSeats("all", error.occupiedSeatIds);
       throw error;
     }
 
@@ -599,7 +598,7 @@ export async function submitRsvpToFirestore(payload: SubmitRsvpPayload) {
         }
       }
       if (newlyOccupied.length > 0) {
-        appendCachedOccupiedSeats(sanitized.kategoriTamu, newlyOccupied);
+        appendCachedOccupiedSeats("all", newlyOccupied);
         throw new SeatOccupiedError(newlyOccupied);
       }
     } catch (recheckError) {
@@ -669,42 +668,44 @@ export async function submitRsvpToFirestore(payload: SubmitRsvpPayload) {
 }
 
 /**
- * Mengambil kursi terisi hanya untuk zona tier aktif (VIP atau Reguler) dengan cache sessionStorage
- * 60 detik sehingga tidak memakai listener real-time onSnapshot yang boros kuota read.
+ * Mengambil seluruh dokumen kursi terisi dari koleksi /seats (tanpa filter tier agar kursi
+ * dengan nilai tier lama/berbeda tidak tersembunyi di denah).
  */
 export async function fetchOccupiedSeatsOnce(
-  tier: GuestTier,
+  _tier: GuestTier,
   options?: { forceRefresh?: boolean }
 ): Promise<Map<string, { tier: GuestTier }>> {
-  const safeTier: GuestTier = tier === "vip" ? "vip" : "reguler";
+  const cacheKey = "all";
 
   if (!options?.forceRefresh) {
-    const cachedSeatIds = loadCachedOccupiedSeats(safeTier);
+    const cachedSeatIds = loadCachedOccupiedSeats(cacheKey);
     if (cachedSeatIds) {
       const cachedMap = new Map<string, { tier: GuestTier }>();
       for (const seatId of cachedSeatIds) {
-        cachedMap.set(seatId, { tier: safeTier });
+        const normalizedId = String(seatId || "").trim().toUpperCase();
+        if (normalizedId) {
+          cachedMap.set(normalizedId, { tier: "reguler" });
+        }
       }
       return cachedMap;
     }
   }
 
   const seatsPath = "seats";
-  const seatsQuery = query(
-    collection(db, seatsPath),
-    where("tier", "==", safeTier),
-    limit(500)
-  );
+  const seatsQuery = query(collection(db, seatsPath), limit(500));
 
   try {
     const snapshot = await getDocsFromServer(seatsQuery);
     const occupied = new Map<string, { tier: GuestTier }>();
     const seatIds: string[] = [];
     for (const docSnap of snapshot.docs) {
-      occupied.set(docSnap.id, { tier: safeTier });
-      seatIds.push(docSnap.id);
+      const normalizedId = String(docSnap.id || "").trim().toUpperCase();
+      if (!normalizedId) continue;
+      const docTier = normalizeGuestTier(docSnap.data()?.tier);
+      occupied.set(normalizedId, { tier: docTier });
+      seatIds.push(normalizedId);
     }
-    saveCachedOccupiedSeats(safeTier, seatIds);
+    saveCachedOccupiedSeats(cacheKey, seatIds);
     return occupied;
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, seatsPath);
@@ -712,17 +713,15 @@ export async function fetchOccupiedSeatsOnce(
 }
 
 export function subscribeOccupiedSeats(
-  tier: GuestTier,
-  onData: (occupiedMap: Map<string, { tier: GuestTier }>) => void,
+  _tier: GuestTier,
+  onData: (
+    occupiedMap: Map<string, { tier: GuestTier }>,
+    meta?: { fromCache: boolean }
+  ) => void,
   onError?: (err: unknown) => void
 ) {
-  const safeTier: GuestTier = tier === "vip" ? "vip" : "reguler";
   const seatsPath = "seats";
-  const seatsQuery = query(
-    collection(db, seatsPath),
-    where("tier", "==", safeTier),
-    limit(500)
-  );
+  const seatsQuery = query(collection(db, seatsPath), limit(500));
 
   return onSnapshot(
     seatsQuery,
@@ -730,11 +729,16 @@ export function subscribeOccupiedSeats(
       const occupied = new Map<string, { tier: GuestTier }>();
       const seatIds: string[] = [];
       for (const docSnap of snapshot.docs) {
-        occupied.set(docSnap.id, { tier: safeTier });
-        seatIds.push(docSnap.id);
+        const normalizedId = String(docSnap.id || "").trim().toUpperCase();
+        if (!normalizedId) continue;
+        const docTier = normalizeGuestTier(docSnap.data()?.tier);
+        occupied.set(normalizedId, { tier: docTier });
+        seatIds.push(normalizedId);
       }
-      saveCachedOccupiedSeats(safeTier, seatIds);
-      onData(occupied);
+      if (!snapshot.metadata.fromCache) {
+        saveCachedOccupiedSeats("all", seatIds);
+      }
+      onData(occupied, { fromCache: snapshot.metadata.fromCache });
     },
     (error) => {
       try {

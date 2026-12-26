@@ -17,6 +17,7 @@ import {
   submitRsvpToFirestore,
   subscribeOccupiedSeats,
 } from "../lib/rsvpService";
+import { clearCachedOccupiedSeats } from "../utils/storage";
 import SeatMapPicker from "./SeatMapPicker";
 
 const INITIAL_FORM = {
@@ -73,16 +74,43 @@ export default function RsvpForm({
       return;
     }
 
+    let gotServerData = false;
+    let fallbackTimer = null;
+
     setLoadingSeats(true);
     setSeatLoadError("");
     const unsubscribe = subscribeOccupiedSeats(
       kategoriTamu,
-      (occupiedMap) => {
+      (occupiedMap, meta) => {
         setOccupiedSeats(occupiedMap);
-        setSeatLoadError("");
-        setLoadingSeats(false);
+        if (!meta?.fromCache) {
+          gotServerData = true;
+          if (fallbackTimer) {
+            window.clearTimeout(fallbackTimer);
+            fallbackTimer = null;
+          }
+          setSeatLoadError("");
+          setLoadingSeats(false);
+          return;
+        }
+
+        // Jangan langsung tampilkan cache lokal lama jika koneksi ke server masih berjalan
+        if (!gotServerData && !fallbackTimer) {
+          fallbackTimer = window.setTimeout(() => {
+            if (!gotServerData) {
+              setSeatLoadError(
+                "Menampilkan status kursi terakhir tersimpan (belum tersinkron dengan server). Tekan 'Muat Ulang Kursi' untuk memastikan data terbaru."
+              );
+              setLoadingSeats(false);
+            }
+          }, 3000);
+        }
       },
       () => {
+        if (fallbackTimer) {
+          window.clearTimeout(fallbackTimer);
+          fallbackTimer = null;
+        }
         setSeatLoadError(
           "Gagal memuat status kursi terbaru dari server. Tekan 'Muat Ulang Kursi' agar tidak salah memilih kursi yang sudah terisi."
         );
@@ -91,6 +119,9 @@ export default function RsvpForm({
     );
 
     return () => {
+      if (fallbackTimer) {
+        window.clearTimeout(fallbackTimer);
+      }
       unsubscribe();
     };
   }, [authUser?.uid, isNoSeatTier, kategoriTamu]);
@@ -122,6 +153,7 @@ export default function RsvpForm({
     if (!authUser?.uid || isNoSeatTier || refreshingSeats) return;
     setRefreshingSeats(true);
     setSeatLoadError("");
+    clearCachedOccupiedSeats();
     try {
       const occupiedMap = await fetchOccupiedSeatsOnce(kategoriTamu, {
         forceRefresh: true,
