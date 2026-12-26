@@ -32,6 +32,7 @@ import {
   TOTAL_REGULAR_SEATS,
   TOTAL_SEATS,
 } from "../utils/seats";
+import { canonicalizePersonName } from "../utils/validators";
 import { CONTENT } from "../config/content";
 import LogoMark from "./LogoMark";
 import BackToTopButton from "./BackToTopButton";
@@ -110,6 +111,94 @@ export default function PanitiaPanel({ onBack }) {
   const [copiedTier, setCopiedTier] = useState("");
 
   const summary = useMemo(() => buildRsvpSummary(guests), [guests]);
+
+  // Audit baca-saja (tanpa mengubah/menghapus data Firestore) untuk mendeteksi duplikat atau selisih kursi
+  const dataAudit = useMemo(() => {
+    const seatOwners = new Map();
+    const nameOwners = new Map();
+    const phoneOwners = new Map();
+    const duplicateSeats = [];
+    const duplicateNames = [];
+    const duplicatePhones = [];
+    const seatMismatches = [];
+
+    for (const row of guests) {
+      const label = row.namaLengkap || row.id;
+
+      const normPhone = String(row.nomorHpKanonik || row.nomorHp || "").replace(/\s+/g, "");
+      if (normPhone) {
+        const owners = phoneOwners.get(normPhone) || [];
+        owners.push(label);
+        phoneOwners.set(normPhone, owners);
+      }
+
+      const mainCanon = canonicalizePersonName(row.namaLengkap);
+      if (mainCanon) {
+        const owners = nameOwners.get(mainCanon) || [];
+        owners.push(label);
+        nameOwners.set(mainCanon, owners);
+      }
+
+      if (Array.isArray(row.namaPendamping)) {
+        for (const comp of row.namaPendamping) {
+          const compCanon = canonicalizePersonName(comp);
+          if (!compCanon) continue;
+          const owners = nameOwners.get(compCanon) || [];
+          owners.push(`${comp} (teman ${label})`);
+          nameOwners.set(compCanon, owners);
+        }
+      }
+
+      const seats = Array.isArray(row.kursiIds)
+        ? row.kursiIds.map((s) => String(s || "").trim().toUpperCase()).filter(Boolean)
+        : [];
+      for (const seatId of seats) {
+        const owners = seatOwners.get(seatId) || [];
+        owners.push(label);
+        seatOwners.set(seatId, owners);
+      }
+
+      if (row.kategoriTamu === "reguler") {
+        const expected = Number(row.jumlahPeserta) || 1;
+        if (seats.length !== expected || new Set(seats).size !== seats.length) {
+          seatMismatches.push({
+            id: row.id,
+            name: label,
+            expected,
+            actual: seats.length,
+          });
+        }
+      }
+    }
+
+    for (const [seatId, owners] of seatOwners.entries()) {
+      if (owners.length > 1) {
+        duplicateSeats.push({ seatId, label: formatSeatLabel(seatId), owners });
+      }
+    }
+    for (const [canon, owners] of nameOwners.entries()) {
+      if (owners.length > 1) {
+        duplicateNames.push({ canon, owners });
+      }
+    }
+    for (const [phone, owners] of phoneOwners.entries()) {
+      if (owners.length > 1) {
+        duplicatePhones.push({ phone, owners });
+      }
+    }
+
+    return {
+      duplicateSeats,
+      duplicateNames,
+      duplicatePhones,
+      seatMismatches,
+      hasIssues:
+        duplicateSeats.length > 0 ||
+        duplicateNames.length > 0 ||
+        duplicatePhones.length > 0 ||
+        seatMismatches.length > 0,
+    };
+  }, [guests]);
 
   const handleManualRefresh = useCallback(async () => {
     if (!user) return;
@@ -537,6 +626,58 @@ export default function PanitiaPanel({ onBack }) {
                 </p>
               </div>
             </div>
+
+            {dataAudit.hasIssues && (
+              <div
+                role="status"
+                className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3.5 text-xs sm:text-sm text-amber-950 space-y-2"
+              >
+                <div className="flex items-start gap-2.5 font-semibold">
+                  <AlertCircle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
+                  <span>
+                    Pemeriksaan Data (baca-saja, tidak mengubah database):
+                  </span>
+                </div>
+                <ul className="list-disc pl-6 space-y-1 text-amber-900">
+                  {dataAudit.duplicateSeats.length > 0 && (
+                    <li>
+                      Kursi ganda ({dataAudit.duplicateSeats.length}):{" "}
+                      {dataAudit.duplicateSeats
+                        .slice(0, 5)
+                        .map((item) => `${item.label} (${item.owners.join(" & ")})`)
+                        .join("; ")}
+                    </li>
+                  )}
+                  {dataAudit.seatMismatches.length > 0 && (
+                    <li>
+                      Jumlah kursi tidak sesuai jumlah peserta ({dataAudit.seatMismatches.length}):{" "}
+                      {dataAudit.seatMismatches
+                        .slice(0, 5)
+                        .map((item) => `${item.name} (${item.actual}/${item.expected} kursi)`)
+                        .join("; ")}
+                    </li>
+                  )}
+                  {dataAudit.duplicatePhones.length > 0 && (
+                    <li>
+                      Nomor HP ganda ({dataAudit.duplicatePhones.length}):{" "}
+                      {dataAudit.duplicatePhones
+                        .slice(0, 5)
+                        .map((item) => `${item.phone} (${item.owners.join(" & ")})`)
+                        .join("; ")}
+                    </li>
+                  )}
+                  {dataAudit.duplicateNames.length > 0 && (
+                    <li>
+                      Nama sama terdeteksi ({dataAudit.duplicateNames.length}):{" "}
+                      {dataAudit.duplicateNames
+                        .slice(0, 5)
+                        .map((item) => item.owners.join(" & "))
+                        .join("; ")}
+                    </li>
+                  )}
+                </ul>
+              </div>
+            )}
 
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
               <div className="flex flex-col sm:flex-row gap-3 flex-1">

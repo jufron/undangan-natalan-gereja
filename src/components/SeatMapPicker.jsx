@@ -43,8 +43,10 @@ export default function SeatMapPicker({
   targetCount,
   selectedSeatIds,
   onChange,
+  onToggleSeat = null,
   occupiedSeats,
   loadingSeats,
+  loadError = "",
   refreshingSeats = false,
   onRefreshSeats = null,
   error,
@@ -182,27 +184,44 @@ export default function SeatMapPicker({
   }
 
   function handleSeatClick(seatId) {
+    const normalizedId = String(seatId || "").trim().toUpperCase();
     setSelectionHint("");
-    if (occupiedSeats.has(seatId)) return;
+    if (!normalizedId || occupiedSeats.has(normalizedId)) return;
 
-    if (selectedSet.has(seatId)) {
-      onChange(selectedSeatIds.filter((id) => id !== seatId));
+    if (onToggleSeat) {
+      const result = onToggleSeat(normalizedId, targetCount);
+      if (result === "limit_reached") {
+        setSelectionHint(
+          `Sudah memilih ${targetCount} kursi. Klik kursi terpilih atau tombol Lepas untuk mengganti.`
+        );
+      }
+      return;
+    }
+
+    const deduped = Array.from(
+      new Set(
+        selectedSeatIds.map((id) => String(id || "").trim().toUpperCase()).filter(Boolean)
+      )
+    );
+
+    if (deduped.includes(normalizedId)) {
+      onChange(deduped.filter((id) => id !== normalizedId));
       return;
     }
 
     if (targetCount === 1) {
-      onChange([seatId]);
+      onChange([normalizedId]);
       return;
     }
 
-    if (selectedSeatIds.length >= targetCount) {
+    if (deduped.length >= targetCount) {
       setSelectionHint(
         `Sudah memilih ${targetCount} kursi. Klik kursi terpilih atau tombol Lepas untuk mengganti.`
       );
       return;
     }
 
-    onChange([...selectedSeatIds, seatId]);
+    onChange([...deduped, normalizedId]);
   }
 
   function renderSeatCell(section, row, col) {
@@ -341,6 +360,11 @@ export default function SeatMapPicker({
         <div className="flex flex-wrap items-center gap-3 shrink-0">
           <span className="text-sm font-semibold text-[#0A0010] tabular-nums">
             Kursi dipilih: {selectedSeatIds.length} / {targetCount}
+            {selectedSeatIds.length < targetCount && (
+              <span className="ml-1.5 text-xs font-medium text-[#8A00B8]">
+                (kurang {targetCount - selectedSeatIds.length})
+              </span>
+            )}
           </span>
           {onRefreshSeats && (
             <button
@@ -372,6 +396,45 @@ export default function SeatMapPicker({
           )}
         </div>
       </div>
+
+      {loadError && (
+        <div
+          role="alert"
+          className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs sm:text-sm text-red-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        >
+          <span>{loadError}</span>
+          {onRefreshSeats && (
+            <button
+              type="button"
+              onClick={onRefreshSeats}
+              disabled={refreshingSeats}
+              className="min-h-[40px] px-3.5 py-1.5 rounded-md border border-red-300 bg-white hover:bg-red-100 text-xs font-semibold text-red-800 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60"
+            >
+              {refreshingSeats ? "Memuat ulang..." : "Muat Ulang Kursi"}
+            </button>
+          )}
+        </div>
+      )}
+
+      {error && (
+        <div
+          role="alert"
+          className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800"
+        >
+          {error}
+        </div>
+      )}
+
+      {!error && !loadingSeats && !loadError && selectedSeatIds.length < targetCount && targetCount > 1 && (
+        <div
+          role="status"
+          className="rounded-lg border border-[#8A00B8]/25 bg-[#FBF8FD] px-4 py-2.5 text-xs sm:text-sm text-[#3B0052] tabular-nums"
+        >
+          Anda mendaftarkan <strong>{targetCount} orang</strong> — wajib memilih{" "}
+          <strong>{targetCount} kursi</strong> (saat ini masih kurang{" "}
+          <strong>{targetCount - selectedSeatIds.length} kursi</strong>).
+        </div>
+      )}
 
       {/* Ringkasan Kapasitas Total 300 Kursi */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-3.5 border-y border-[#E9E6EC]">

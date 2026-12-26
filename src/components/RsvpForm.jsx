@@ -52,6 +52,7 @@ export default function RsvpForm({
   const [submitError, setSubmitError] = useState("");
   const [occupiedSeats, setOccupiedSeats] = useState(() => new Map());
   const [loadingSeats, setLoadingSeats] = useState(!isNoSeatTier);
+  const [seatLoadError, setSeatLoadError] = useState("");
   const [refreshingSeats, setRefreshingSeats] = useState(false);
 
   const namaRef = useRef(null);
@@ -67,19 +68,24 @@ export default function RsvpForm({
   useEffect(() => {
     if (!authUser?.uid || isNoSeatTier) {
       setOccupiedSeats(new Map());
+      setSeatLoadError("");
       setLoadingSeats(false);
       return;
     }
 
     setLoadingSeats(true);
+    setSeatLoadError("");
     const unsubscribe = subscribeOccupiedSeats(
       kategoriTamu,
       (occupiedMap) => {
         setOccupiedSeats(occupiedMap);
+        setSeatLoadError("");
         setLoadingSeats(false);
       },
       () => {
-        // Biarkan pengguna mencoba memuat ulang lewat tombol Perbarui Kursi
+        setSeatLoadError(
+          "Gagal memuat status kursi terbaru dari server. Tekan 'Muat Ulang Kursi' agar tidak salah memilih kursi yang sudah terisi."
+        );
         setLoadingSeats(false);
       }
     );
@@ -115,16 +121,66 @@ export default function RsvpForm({
   async function handleRefreshSeats() {
     if (!authUser?.uid || isNoSeatTier || refreshingSeats) return;
     setRefreshingSeats(true);
+    setSeatLoadError("");
     try {
       const occupiedMap = await fetchOccupiedSeatsOnce(kategoriTamu, {
         forceRefresh: true,
       });
       setOccupiedSeats(occupiedMap);
     } catch {
-      // Abaikan jika offline sementara
+      setSeatLoadError(
+        "Gagal memperbarui status kursi dari server. Periksa koneksi internet Anda lalu coba lagi."
+      );
     } finally {
       setRefreshingSeats(false);
     }
+  }
+
+  function handleToggleSeat(rawSeatId, targetCount) {
+    const seatId = String(rawSeatId || "").trim().toUpperCase();
+    if (!seatId || occupiedSeats.has(seatId)) return "ignored";
+
+    let status = "ok";
+    setForm((prev) => {
+      const currentSeats = Array.from(
+        new Set(
+          prev.kursiIds
+            .map((id) => String(id || "").trim().toUpperCase())
+            .filter(Boolean)
+        )
+      );
+
+      if (currentSeats.includes(seatId)) {
+        return {
+          ...prev,
+          kursiIds: currentSeats.filter((id) => id !== seatId),
+        };
+      }
+
+      if (targetCount === 1) {
+        return {
+          ...prev,
+          kursiIds: [seatId],
+        };
+      }
+
+      if (currentSeats.length >= targetCount) {
+        status = "limit_reached";
+        return prev;
+      }
+
+      return {
+        ...prev,
+        kursiIds: [...currentSeats, seatId],
+      };
+    });
+
+    if (status !== "limit_reached") {
+      clearFieldError("kursiIds");
+      setSubmitError("");
+    }
+
+    return status;
   }
 
   function clearFieldError(field) {
@@ -250,12 +306,28 @@ export default function RsvpForm({
     if (submittingRef.current || isSubmitting) return;
 
     setSubmitError("");
+    if (!isNoSeatTier && loadingSeats) {
+      setSubmitError("Mohon tunggu hingga ketersediaan kursi selesai dimuat dari server.");
+      seatSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      return;
+    }
+
+    const normalizedSeatIds = Array.from(
+      new Set(
+        form.kursiIds
+          .map((id) => String(id || "").trim().toUpperCase())
+          .filter(Boolean)
+      )
+    );
     const validationErrors = validateRsvpForm(
-      { ...form, kategoriTamu },
+      { ...form, kursiIds: isNoSeatTier ? [] : normalizedSeatIds, kategoriTamu },
       maxGuests
     );
     if (Object.keys(validationErrors).length > 0) {
       setErrors(validationErrors);
+      if (validationErrors.kursiIds) {
+        setSubmitError(validationErrors.kursiIds);
+      }
       focusFirstError(validationErrors);
       return;
     }
@@ -271,7 +343,7 @@ export default function RsvpForm({
           ? form.namaPendamping.slice(0, form.jumlahPeserta - 1).map((n) => n.trim())
           : [],
       kategoriTamu,
-      kursiIds: isNoSeatTier ? [] : form.kursiIds,
+      kursiIds: isNoSeatTier ? [] : normalizedSeatIds,
       honeypot: form.honeypot,
     };
 
@@ -736,13 +808,22 @@ export default function RsvpForm({
             tier={kategoriTamu}
             targetCount={form.jumlahPeserta}
             selectedSeatIds={form.kursiIds}
+            onToggleSeat={handleToggleSeat}
             onChange={(nextSeatIds) => {
-              setForm((prev) => ({ ...prev, kursiIds: nextSeatIds }));
+              const deduped = Array.from(
+                new Set(
+                  (Array.isArray(nextSeatIds) ? nextSeatIds : [])
+                    .map((id) => String(id || "").trim().toUpperCase())
+                    .filter(Boolean)
+                )
+              );
+              setForm((prev) => ({ ...prev, kursiIds: deduped }));
               clearFieldError("kursiIds");
               setSubmitError("");
             }}
             occupiedSeats={occupiedSeats}
             loadingSeats={loadingSeats}
+            loadError={seatLoadError}
             refreshingSeats={refreshingSeats}
             onRefreshSeats={handleRefreshSeats}
             error={errors.kursiIds}
@@ -783,10 +864,22 @@ export default function RsvpForm({
         </div>
       )}
 
+      {!isNoSeatTier &&
+        !loadingSeats &&
+        form.kursiIds.length !== form.jumlahPeserta && (
+          <p className="text-xs sm:text-sm font-medium text-[#3B0052] tabular-nums">
+            {form.kursiIds.length < form.jumlahPeserta
+              ? `Lengkapi pilihan kursi sebelum mengirim: ${form.kursiIds.length} / ${form.jumlahPeserta} kursi dipilih (kurang ${
+                  form.jumlahPeserta - form.kursiIds.length
+                } kursi lagi).`
+              : `Jumlah kursi (${form.kursiIds.length}) melebihi jumlah peserta (${form.jumlahPeserta}).`}
+          </p>
+        )}
+
       <div className="pt-2">
         <button
           type="submit"
-          disabled={isSubmitting}
+          disabled={isSubmitting || (!isNoSeatTier && loadingSeats)}
           className="w-full min-h-[48px] px-6 py-3 rounded-lg bg-[#8A00B8] hover:bg-[#6E0094] text-white font-semibold text-base disabled:opacity-65 disabled:cursor-not-allowed transition-colors duration-200 inline-flex items-center justify-center gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8A00B8] cursor-pointer"
         >
           {isSubmitting && (
@@ -795,6 +888,8 @@ export default function RsvpForm({
           <span>
             {isSubmitting
               ? CONTENT.rsvp.submittingLabel
+              : !isNoSeatTier && loadingSeats
+              ? "Memuat ketersediaan kursi..."
               : CONTENT.rsvp.submitLabel}
           </span>
         </button>

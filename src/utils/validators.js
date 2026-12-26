@@ -218,7 +218,10 @@ export function validateRsvpForm(values, maxGuests = 3) {
   }
 
   if (!noSeatTier) {
-    const selectedSeats = Array.isArray(values.kursiIds) ? values.kursiIds : [];
+    const rawSeats = Array.isArray(values.kursiIds) ? values.kursiIds : [];
+    const selectedSeats = rawSeats.map((seatId) =>
+      String(seatId || "").trim().toUpperCase()
+    );
     if (Number.isInteger(count) && selectedSeats.length !== count) {
       errors.kursiIds = v.seatsCountMismatch.replace("{count}", String(count));
     } else if (new Set(selectedSeats).size !== selectedSeats.length) {
