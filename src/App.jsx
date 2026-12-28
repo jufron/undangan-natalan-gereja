@@ -17,6 +17,7 @@ import Countdown from "./components/Countdown";
 import EventDetails from "./components/EventDetails";
 import PhotoGallery from "./components/PhotoGallery";
 import RsvpSummarySection from "./components/RsvpSummarySection";
+import ReadOnlySeatMapSection from "./components/ReadOnlySeatMapSection";
 import ShareSection from "./components/ShareSection";
 import Footer from "./components/Footer";
 import MusicPlayer from "./components/MusicPlayer";
@@ -268,6 +269,7 @@ export default function App() {
               session={session}
               onSignOut={handleGuestSignOut}
             />
+            <ReadOnlySeatMapSection session={session} />
             <ShareSection />
           </main>
           <Footer onOpenPanitia={openPanitiaView} />
